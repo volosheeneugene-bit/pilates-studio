@@ -1310,6 +1310,15 @@ body.dialog-open {
   gap: 12px;
 }
 
+.hp {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
 .field-error {
   font-size: 11px;
   color: #a3452f;

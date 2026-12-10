@@ -5,10 +5,28 @@
 (() => {
   "use strict";
 
-  /* Куда отправлять заявки.
-     Пусто — демо-режим (заявка не уходит).
-     Пример: "https://formspree.io/f/xxxxxxxx" */
-  const FORM_ENDPOINT = "";
+  /* =====================================================
+     Куда отправлять заявки.
+     Пока endpoint пустой — работает демо-режим.
+
+     Formspree:
+       endpoint: "https://formspree.io/f/xxxxxxxx"
+       provider: "formspree"
+
+     Web3Forms:
+       endpoint: "https://api.web3forms.com/submit"
+       provider: "web3forms"
+       accessKey: "ваш-access-key"
+
+     n8n / свой вебхук:
+       endpoint: "https://n8n.example.com/webhook/xxxxxxxx"
+       provider: "n8n"
+     ===================================================== */
+  const FORM = {
+    endpoint: "",
+    provider: "formspree",
+    accessKey: ""
+  };
 
   const DAYS = ["Пн", "Вт", "Ср", "Чт", "Пт", "Сб", "Вс"];
 
@@ -360,6 +378,7 @@
     const phone = String(data.get("phone") || "").trim();
     const direction = String(data.get("direction") || "").trim();
     const consent = data.get("consent");
+    const honeypot = String(data.get("_gotcha") || "").trim();
     let firstInvalid = null;
 
     if (name.length < 2) {
@@ -390,14 +409,15 @@
       direction,
       date: String(data.get("date") || ""),
       time: String(data.get("time") || ""),
-      comment: String(data.get("comment") || "").trim()
+      comment: String(data.get("comment") || "").trim(),
+      honeypot
     };
   };
 
   const setNote = (form) => {
     const note = form.querySelector("[data-form-note]");
     if (!note) return;
-    note.textContent = FORM_ENDPOINT
+    note.textContent = FORM.endpoint
       ? "Нажимая кнопку, вы соглашаетесь с политикой конфиденциальности."
       : "Демо-режим: заявка не отправляется. Подключите Formspree или Telegram-бота.";
   };
@@ -422,11 +442,26 @@
       submit.textContent = "Отправляем…";
 
       try {
-        if (FORM_ENDPOINT) {
-          const response = await fetch(FORM_ENDPOINT, {
+        if (payload.honeypot) {
+          // Скрытое поле заполнили — это бот. Показываем успех, но ничего не отправляем.
+          await new Promise((resolve) => setTimeout(resolve, 600));
+        } else if (FORM.endpoint) {
+          const body = {
+            name: payload.name,
+            phone: payload.phone,
+            direction: payload.direction,
+            date: payload.date,
+            time: payload.time,
+            comment: payload.comment,
+            _subject: "Заявка с сайта Pilates Lab",
+            source: window.location.href
+          };
+          if (FORM.provider === "web3forms") body.access_key = FORM.accessKey;
+
+          const response = await fetch(FORM.endpoint, {
             method: "POST",
             headers: { "Content-Type": "application/json", Accept: "application/json" },
-            body: JSON.stringify(payload)
+            body: JSON.stringify(body)
           });
           if (!response.ok) throw new Error("Request failed");
         } else {
