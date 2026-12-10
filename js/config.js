@@ -11,6 +11,6 @@
    ========================================================= */
 
 window.SUPABASE_CONFIG = {
-  url: "",
-  anonKey: ""
+  url: "https://yvpvyqcbrelnbzmfcubq.supabase.co",
+  anonKey: "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Inl2cHZ5cWNicmVsbmJ6bWZjdWJxIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTY4ODg3MDgsImV4cCI6MjExMjQ2NDcwOH0.C7k5V2YAUdpFVRcscx3_IWC91c2jQean8M5lrqstUZI"
 };

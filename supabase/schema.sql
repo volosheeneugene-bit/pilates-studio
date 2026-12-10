@@ -26,6 +26,11 @@ create index if not exists bookings_user_date_idx
 -- Доступ только к своим записям.
 alter table public.bookings enable row level security;
 
+-- Явные права для авторизованных пользователей.
+-- RLS всё равно ограничит их только своими строками.
+grant usage on schema public to anon, authenticated;
+grant select, insert on public.bookings to authenticated;
+
 drop policy if exists "bookings_select_own" on public.bookings;
 create policy "bookings_select_own"
   on public.bookings for select
