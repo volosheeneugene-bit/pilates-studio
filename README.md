@@ -21,9 +21,18 @@
 ```
 pilates-studio/
 ├── index.html
-├── css/styles.css
-├── js/main.js
-└── assets/          # фото и фавикон
+├── account.html      # личный кабинет
+├── css/
+│   ├── styles.css
+│   └── account.css
+├── js/
+│   ├── config.js     # Supabase URL + anon key
+│   ├── supabase-client.js
+│   ├── main.js
+│   └── account.js
+├── supabase/
+│   └── schema.sql
+└── assets/           # фото и фавикон
 ```
 
 ## Как посмотреть локально
