@@ -23,7 +23,7 @@
        provider: "n8n"
      ===================================================== */
   const FORM = {
-    endpoint: "",
+    endpoint: "https://formspree.io/f/mbgydqep",
     provider: "formspree",
     accessKey: ""
   };

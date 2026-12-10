@@ -32,22 +32,26 @@ python3 -m http.server 8080
 
 Откройте http://localhost:8080
 
-Можно открыть и просто `index.html` в браузере — сайт работает без сервера.
+Для отправки заявок открывайте сайт через локальный сервер (`python3 -m http.server`):
+при открытии файла напрямую (`file://`) браузер может блокировать отправку формы.
 
 ## Куда приходят заявки
 
-Сейчас форма работает в **демо-режиме**: validate + экран «спасибо», но никуда не отправляет.
-
-Подключение (1 минута):
-
-1. Зарегистрируйтесь на [Formspree](https://formspree.io) и создайте форму.
-2. В `js/main.js` в самом верху укажите endpoint:
+Заявки отправляются на **Formspree** (endpoint `https://formspree.io/f/mbgydqep`).
+Настройка — в блоке `FORM` в начале `js/main.js`:
 
 ```js
-const FORM_ENDPOINT = "https://formspree.io/f/xxxxxxxx";
+const FORM = {
+  endpoint: "https://formspree.io/f/mbgydqep",
+  provider: "formspree",
+  accessKey: ""
+};
 ```
 
-Альтернативы: Telegram-бот (через свой сервер или Make/n8n), Getform, Netlify Forms.
+Если `endpoint` пустой — включается демо-режим (заявка не уходит).
+
+Альтернативы: Web3Forms (нужен `accessKey`), n8n/webhook, Telegram-бот через свой сервер.
+Защита от спама: скрытое поле `_gotcha`.
 
 ## Что заменить перед публикацией
 
