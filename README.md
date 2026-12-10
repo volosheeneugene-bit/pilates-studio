@@ -1,7 +1,10 @@
 # Pilates Lab — лендинг студии пилатеса
 
+**Сайт:** https://volosheeneugene-bit.github.io/pilates-studio/
+**Репозиторий:** https://github.com/volosheeneugene-bit/pilates-studio
+
 Одностраничный сайт на чистом HTML/CSS/JS: без сборки и зависимостей.
-Готов к публикации на GitHub Pages, Netlify или Vercel.
+Опубликован на GitHub Pages (ветка `main`, папка `/`).
 
 ## Что внутри
 
@@ -64,15 +67,24 @@ const FORM = {
 
 ## Публикация на GitHub Pages
 
+Сайт уже опубликован. Повторная публикация после правок:
+
 ```sh
 cd pilates-studio
-git init
 git add .
-git commit -m "Pilates Lab: first version"
-gh repo create pilates-studio --public --source=. --push
+git commit -m "Update"
+git push
 ```
 
-Затем: Settings → Pages → Source: `Deploy from a branch` → `main` / `/root`.
-Сайт будет на `https://<username>.github.io/pilates-studio/`.
+GitHub Pages пересоберёт сайт автоматически (1–2 минуты).
+Настройки: Settings → Pages → Source: `Deploy from a branch` → `main` / `/root`.
+
+Сайт: https://volosheeneugene-bit.github.io/pilates-studio/
+
+Новый репозиторий с нуля:
+
+```sh
+gh repo create pilates-studio --public --source=. --push
+```
 
 > Для GitHub Pages на бесплатном плане репозиторий должен быть публичным.
