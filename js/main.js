@@ -30,7 +30,7 @@
 
   const DAYS = ["Пн", "Вт", "Ср", "Чт", "Пт", "Сб", "Вс"];
 
-  const SCHEDULE = {
+  let SCHEDULE = {
     1: [
       { time: "08:00", title: "Утренний реформер", trainer: "Анна Ковалёва", level: "Начинающие", direction: "Реформер", duration: "50 мин" },
       { time: "10:00", title: "Мат: сила кора", trainer: "Мария Соколова", level: "Все уровни", direction: "Мат", duration: "50 мин" },
@@ -258,6 +258,42 @@
       selectDay(Number(tabs[next].dataset.day));
     });
   }
+
+  /* ---------- Расписание из базы ---------- */
+
+  const loadScheduleFromDb = async () => {
+    if (!window.sb) return;
+    try {
+      const { data, error } = await window.sb
+        .from("class_sessions")
+        .select("weekday, time, title, trainer, level, direction, duration")
+        .eq("active", true)
+        .order("time", { ascending: true });
+
+      if (error || !data || !data.length) return;
+
+      const next = { 1: [], 2: [], 3: [], 4: [], 5: [], 6: [], 7: [] };
+      data.forEach((row) => {
+        const day = Number(row.weekday);
+        if (!next[day]) return;
+        next[day].push({
+          time: String(row.time || "").slice(0, 5),
+          title: row.title || "",
+          trainer: row.trainer || "",
+          level: row.level || "Все уровни",
+          direction: row.direction || "",
+          duration: row.duration || ""
+        });
+      });
+
+      SCHEDULE = next;
+      renderSchedule();
+    } catch (error) {
+      console.warn("Расписание из базы недоступно, показываем демо-данные.", error);
+    }
+  };
+
+  loadScheduleFromDb();
 
   /* ---------- Booking dialog ---------- */
 

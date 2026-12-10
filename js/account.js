@@ -100,6 +100,22 @@
     if (dashboard) dashboard.hidden = false;
     if (userEmail) userEmail.textContent = session.user.email || "";
     loadBookings();
+    checkAdminLink(session);
+  };
+
+  const checkAdminLink = async (session) => {
+    const link = $("#admin-link");
+    if (!link || !window.sb) return;
+    try {
+      const { data } = await window.sb
+        .from("admins")
+        .select("user_id")
+        .eq("user_id", session.user.id)
+        .maybeSingle();
+      link.hidden = !data;
+    } catch (error) {
+      link.hidden = true;
+    }
   };
 
   const formatDate = (iso) => {
@@ -180,7 +196,7 @@
 
     if (error) {
       console.error("bookings:", error);
-      const missing = error.code === "42P01" || /does not exist/i.test(error.message || "");
+      const missing = error.code === "42P01" || error.code === "PGRST205" || /could not find the table|does not exist/i.test(error.message || "");
       renderEmpty(missing
         ? "Таблица bookings не создана. Выполните supabase/schema.sql в Supabase."
         : "Не удалось загрузить записи. Обновите страницу.");

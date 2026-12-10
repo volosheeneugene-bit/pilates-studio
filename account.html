@@ -11,7 +11,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,500;0,600;1,400;1,500&family=Manrope:wght@400;500;600;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="css/styles.css">
-  <link rel="stylesheet" href="css/account.css?v=2">
+  <link rel="stylesheet" href="css/account.css?v=3">
 </head>
 <body class="account-page">
   <header class="site-header">
@@ -118,7 +118,10 @@
             <h1 class="auth-title" id="dashboard-title">Мои записи</h1>
             <p class="dashboard-email" id="user-email"></p>
           </div>
-          <button class="btn btn-ghost btn-sm" type="button" id="logout">Выйти</button>
+          <div class="dashboard-head-actions">
+            <a class="btn btn-ghost btn-sm" href="admin.html" id="admin-link" hidden>Админка</a>
+            <button class="btn btn-ghost btn-sm" type="button" id="logout">Выйти</button>
+          </div>
         </div>
 
         <div class="bookings" id="bookings" aria-live="polite"></div>
@@ -162,6 +165,6 @@
   <script src="js/config.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="js/supabase-client.js"></script>
-  <script src="js/account.js?v=2"></script>
+  <script src="js/account.js?v=3"></script>
 </body>
 </html>
