@@ -20,7 +20,10 @@
 
   let bookings = [];
   let classes = [];
+  let trainers = [];
   let session = null;
+  let currentTrainer = null;
+  let isTrainerMode = false;
 
   const setMessage = (el, text, type = "error") => {
     if (!el) return;
@@ -57,6 +60,8 @@
 
   const showGate = () => {
     session = null;
+    currentTrainer = null;
+    isTrainerMode = false;
     showOnly(gate);
     gateForm?.elements.email.focus({ preventScroll: true });
   };
@@ -70,16 +75,52 @@
     showOnly(denied);
   };
 
-  const showAdmin = (currentSession) => {
-    session = currentSession;
-    const emailEl = $("#admin-email");
-    if (emailEl) emailEl.textContent = currentSession.user.email || "";
-    showOnly(admin);
-    loadBookings();
-    loadClasses();
+  const selectPanel = (name) => {
+    $$(".panel-tab").forEach((tab) => {
+      tab.setAttribute("aria-selected", String(tab.dataset.panel === name));
+    });
+    const bookingsPanel = $("#panel-bookings");
+    const schedulePanel = $("#panel-schedule");
+    const trainersPanel = $("#panel-trainers");
+    if (bookingsPanel) bookingsPanel.hidden = name !== "bookings" || isTrainerMode;
+    if (schedulePanel) schedulePanel.hidden = name !== "schedule";
+    if (trainersPanel) trainersPanel.hidden = name !== "trainers" || isTrainerMode;
   };
 
-  const checkAdmin = async (currentSession) => {
+  const showAdmin = (currentSession, trainerRow = null) => {
+    session = currentSession;
+    currentTrainer = trainerRow;
+    isTrainerMode = Boolean(trainerRow);
+
+    const emailEl = $("#admin-email");
+    if (emailEl) emailEl.textContent = currentSession.user.email || "";
+
+    const badge = $("#role-badge");
+    if (badge) badge.textContent = isTrainerMode ? "Тренер" : "Админка";
+
+    const stats = $("#stats");
+    if (stats) stats.hidden = isTrainerMode;
+
+    const bookingsTab = $('.panel-tab[data-panel="bookings"]');
+    if (bookingsTab) bookingsTab.hidden = isTrainerMode;
+
+    const trainersTab = $("#tab-trainers");
+    if (trainersTab) trainersTab.hidden = isTrainerMode;
+
+    showOnly(admin);
+
+    loadTrainers().then(() => {
+      renderTrainerOptions(isTrainerMode && currentTrainer ? currentTrainer.id : null);
+      loadClasses();
+    });
+    if (!isTrainerMode) loadBookings();
+    selectPanel(isTrainerMode ? "schedule" : "bookings");
+  };
+
+  const isMissingTable = (error) =>
+    error && (error.code === "42P01" || error.code === "PGRST205" || /could not find the table|does not exist/i.test(error.message || ""));
+
+  const checkAccess = async (currentSession) => {
     const { data, error } = await window.sb
       .from("admins")
       .select("user_id")
@@ -88,20 +129,36 @@
 
     if (error) {
       console.error("admins:", error);
-      const missing = error.code === "42P01" || error.code === "PGRST205" || /could not find the table|does not exist/i.test(error.message || "");
-      showDenied(currentSession, missing
-        ? "Таблица администраторов не создана. Выполните supabase/admin.sql в Supabase."
+      showDenied(currentSession, isMissingTable(error)
+        ? "Таблица администраторов не создана. Выполните supabase/setup-admin.sql в Supabase."
         : "Не удалось проверить права доступа. Обновите страницу.");
       return;
     }
 
-    if (!data) {
-      showDenied(currentSession, "Этот аккаунт не добавлен в администраторы студии.");
+    if (data) {
+      showAdmin(currentSession, null);
       return;
     }
 
-    showAdmin(currentSession);
+    const trainerRes = await window.sb
+      .from("trainers")
+      .select("id, user_id, name")
+      .eq("user_id", currentSession.user.id)
+      .maybeSingle();
+
+    if (!trainerRes.error && trainerRes.data) {
+      showAdmin(currentSession, trainerRes.data);
+      return;
+    }
+
+    if (trainerRes.error && !isMissingTable(trainerRes.error)) {
+      console.error("trainer check:", trainerRes.error);
+    }
+
+    showDenied(currentSession, "Этот аккаунт не добавлен ни администратором, ни тренером студии.");
   };
+
+  const checkAdmin = checkAccess;
 
   const init = async () => {
     const year = $("#year");
@@ -161,13 +218,7 @@
   /* ---------- Tabs ---------- */
 
   $$(".panel-tab").forEach((tab) => {
-    tab.addEventListener("click", () => {
-      $$(".panel-tab").forEach((item) => {
-        item.setAttribute("aria-selected", String(item === tab));
-      });
-      $("#panel-bookings").hidden = tab.dataset.panel !== "bookings";
-      $("#panel-schedule").hidden = tab.dataset.panel !== "schedule";
-    });
+    tab.addEventListener("click", () => selectPanel(tab.dataset.panel));
   });
 
   /* ---------- Bookings ---------- */
@@ -333,6 +384,321 @@
     renderBookings();
   });
 
+  /* ---------- Trainers ---------- */
+
+  const trainerForm = $("#trainer-form");
+  const trainerMessage = $("#trainer-message");
+
+  const initialsOf = (name) =>
+    String(name || "")
+      .split(/\s+/)
+      .filter(Boolean)
+      .slice(0, 2)
+      .map((word) => word[0])
+      .join("")
+      .toUpperCase() || "—";
+
+  const trainerDisplayName = (item) => {
+    const linked = trainers.find((trainer) => trainer.id === item.trainer_id);
+    return (linked && linked.name) || item.trainer || "";
+  };
+
+  const renderTrainerOptions = (selectedId = "", legacyName = "") => {
+    const select = $("#class-trainer");
+    if (!select) return;
+
+    const currentValue = selectedId || select.value || "";
+
+    select.innerHTML = "";
+
+    if (isTrainerMode && currentTrainer) {
+      const option = document.createElement("option");
+      option.value = currentTrainer.id;
+      option.textContent = currentTrainer.name;
+      select.append(option);
+      select.value = currentTrainer.id;
+      select.disabled = true;
+      return;
+    }
+
+    select.disabled = false;
+
+    const emptyOption = document.createElement("option");
+    emptyOption.value = "";
+    emptyOption.textContent = "— без тренера —";
+    select.append(emptyOption);
+
+    trainers.forEach((trainer) => {
+      const option = document.createElement("option");
+      option.value = trainer.id;
+      option.textContent = trainer.name + (trainer.active ? "" : " (скрыт на сайте)");
+      option.dataset.name = trainer.name;
+      select.append(option);
+    });
+
+    if (!trainers.length) {
+      const names = [...new Set(classes.map((item) => item.trainer).filter(Boolean))];
+      names.forEach((name) => {
+        const option = document.createElement("option");
+        option.value = "";
+        option.dataset.name = name;
+        option.textContent = name;
+        select.append(option);
+      });
+    }
+
+    if (currentValue && [...select.options].some((option) => option.value === currentValue)) {
+      select.value = currentValue;
+    } else if (legacyName) {
+      const legacy = [...select.options].find((option) => option.dataset.name === legacyName);
+      if (legacy) select.value = legacy.value;
+    }
+  };
+
+  const resetTrainerForm = () => {
+    if (!trainerForm) return;
+    trainerForm.reset();
+    $("#trainer-id").value = "";
+    $("#trainer-sort").value = "10";
+    $("#trainer-active").checked = true;
+    $("#trainer-form-title").textContent = "Добавить тренера";
+    $("#trainer-submit").textContent = "Добавить";
+    $("#trainer-cancel").hidden = true;
+    setMessage(trainerMessage, "");
+  };
+
+  const fillTrainerForm = (id) => {
+    const trainer = trainers.find((row) => row.id === id);
+    if (!trainer) return;
+
+    $("#trainer-id").value = trainer.id;
+    $("#trainer-name").value = trainer.name || "";
+    $("#trainer-role").value = trainer.role || "";
+    $("#trainer-bio").value = trainer.bio || "";
+    $("#trainer-tags").value = Array.isArray(trainer.tags) ? trainer.tags.join(", ") : (trainer.tags || "");
+    $("#trainer-photo").value = trainer.photo_url || "";
+    $("#trainer-sort").value = String(trainer.sort_order ?? 10);
+    $("#trainer-user").value = trainer.user_id || "";
+    $("#trainer-active").checked = Boolean(trainer.active);
+
+    $("#trainer-form-title").textContent = "Редактировать тренера";
+    $("#trainer-submit").textContent = "Сохранить";
+    $("#trainer-cancel").hidden = false;
+    setMessage(trainerMessage, "");
+    trainerForm.scrollIntoView({ behavior: "smooth", block: "start" });
+  };
+
+  const renderTrainers = () => {
+    const list = $("#trainers-list");
+    if (!list) return;
+    list.innerHTML = "";
+
+    if (!trainers.length) {
+      const empty = document.createElement("p");
+      empty.className = "table-empty";
+      empty.textContent = "Тренеров пока нет. Добавьте первого.";
+      list.append(empty);
+      return;
+    }
+
+    trainers.forEach((trainer) => {
+      const row = document.createElement("div");
+      row.className = "trainer-row";
+
+      const avatar = document.createElement("div");
+      avatar.className = "trainer-avatar";
+      if (trainer.photo_url) {
+        const img = document.createElement("img");
+        img.src = trainer.photo_url;
+        img.alt = "";
+        avatar.append(img);
+      } else {
+        avatar.textContent = initialsOf(trainer.name);
+      }
+
+      const info = document.createElement("div");
+      info.className = "trainer-info";
+
+      const strong = document.createElement("strong");
+      strong.textContent = trainer.name || "";
+      if (!trainer.active) {
+        const badge = document.createElement("span");
+        badge.className = "class-inactive";
+        badge.textContent = "скрыт на сайте";
+        strong.append(" ", badge);
+      }
+      if (trainer.user_id) {
+        const access = document.createElement("span");
+        access.className = "trainer-access";
+        access.textContent = "есть вход";
+        strong.append(" ", access);
+      }
+
+      const role = document.createElement("div");
+      role.className = "trainer-role-text";
+      role.textContent = trainer.role || "";
+
+      const count = classes.filter((item) => item.trainer_id === trainer.id || item.trainer === trainer.name).length;
+      const meta = document.createElement("p");
+      meta.className = "trainer-meta";
+      meta.textContent = `Занятий в расписании: ${count}`;
+
+      info.append(strong, role, meta);
+
+      const actions = document.createElement("div");
+      actions.className = "class-actions";
+
+      const edit = document.createElement("button");
+      edit.type = "button";
+      edit.className = "btn btn-ghost btn-sm";
+      edit.textContent = "Изменить";
+      edit.dataset.trainerEdit = trainer.id;
+
+      const remove = document.createElement("button");
+      remove.type = "button";
+      remove.className = "btn btn-ghost btn-sm";
+      remove.textContent = "Удалить";
+      remove.dataset.trainerDelete = trainer.id;
+
+      actions.append(edit, remove);
+      row.append(avatar, info, actions);
+      list.append(row);
+    });
+  };
+
+  const loadTrainers = async () => {
+    const list = $("#trainers-list");
+    if (!window.sb) return;
+
+    if (list && !isTrainerMode) list.innerHTML = '<p class="table-empty">Загружаем тренеров…</p>';
+
+    const { data, error } = await window.sb
+      .from("trainers")
+      .select("id, user_id, name, role, bio, tags, photo_url, sort_order, active")
+      .order("sort_order", { ascending: true })
+      .order("name", { ascending: true });
+
+    if (error) {
+      console.error("trainers:", error);
+      trainers = [];
+      if (list && !isTrainerMode) {
+        list.innerHTML = `<p class="table-empty">${isMissingTable(error)
+          ? "Таблица trainers не создана. Выполните supabase/trainers.sql (или обновлённый supabase/setup-admin.sql)."
+          : "Не удалось загрузить тренеров."}</p>`;
+      }
+      renderTrainerOptions(isTrainerMode && currentTrainer ? currentTrainer.id : "");
+      return;
+    }
+
+    trainers = data || [];
+    renderTrainers();
+    renderTrainerOptions($("#class-trainer")?.value || "");
+  };
+
+  trainerForm?.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    setMessage(trainerMessage, "");
+
+    const id = $("#trainer-id").value;
+    const name = $("#trainer-name").value.trim();
+    const userId = $("#trainer-user").value.trim();
+    const photoUrl = $("#trainer-photo").value.trim();
+    const tags = $("#trainer-tags").value.split(",").map((tag) => tag.trim()).filter(Boolean);
+    const sortOrder = Number.parseInt($("#trainer-sort").value, 10);
+
+    if (!name) {
+      setMessage(trainerMessage, "Укажите имя тренера.");
+      return;
+    }
+    if (userId && !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(userId)) {
+      setMessage(trainerMessage, "UUID аккаунта выглядит неверно. Оставьте поле пустым или вставьте UUID из Authentication → Users.");
+      return;
+    }
+    if (photoUrl && !/^https?:\/\//i.test(photoUrl)) {
+      setMessage(trainerMessage, "Ссылка на фото должна начинаться с http:// или https://.");
+      return;
+    }
+
+    const duplicate = trainers.find((trainer) => trainer.id !== id && trainer.name.trim().toLowerCase() === name.toLowerCase());
+    if (duplicate) {
+      setMessage(trainerMessage, "Тренер с таким именем уже есть.");
+      return;
+    }
+
+    const payload = {
+      name,
+      role: $("#trainer-role").value.trim(),
+      bio: $("#trainer-bio").value.trim(),
+      tags,
+      photo_url: photoUrl || null,
+      sort_order: Number.isNaN(sortOrder) ? 0 : sortOrder,
+      user_id: userId || null,
+      active: $("#trainer-active").checked
+    };
+
+    const previous = id ? trainers.find((trainer) => trainer.id === id) : null;
+
+    setBusy(trainerForm, true, "Сохраняем…");
+    const { error } = id
+      ? await window.sb.from("trainers").update(payload).eq("id", id)
+      : await window.sb.from("trainers").insert(payload);
+    setBusy(trainerForm, false);
+
+    if (error) {
+      console.error("trainer save:", error);
+      setMessage(trainerMessage, /duplicate|unique/i.test(error.message || "")
+        ? "Тренер с таким именем уже есть."
+        : "Не удалось сохранить тренера.");
+      return;
+    }
+
+    if (previous && previous.name !== name) {
+      const sync = await window.sb
+        .from("class_sessions")
+        .update({ trainer: name })
+        .eq("trainer_id", id);
+      if (sync.error) console.warn("Не удалось обновить имя тренера в занятиях:", sync.error);
+    }
+
+    resetTrainerForm();
+    await loadTrainers();
+    await loadClasses();
+    setMessage(trainerMessage, "Сохранено. На сайте карточка обновится после перезагрузки страницы.", "success");
+  });
+
+  $("#trainer-cancel")?.addEventListener("click", resetTrainerForm);
+
+  $("#trainers-list")?.addEventListener("click", async (event) => {
+    const editBtn = event.target.closest("[data-trainer-edit]");
+    if (editBtn) {
+      fillTrainerForm(editBtn.dataset.trainerEdit);
+      return;
+    }
+
+    const deleteBtn = event.target.closest("[data-trainer-delete]");
+    if (!deleteBtn) return;
+
+    const trainer = trainers.find((row) => row.id === deleteBtn.dataset.trainerDelete);
+    if (!trainer) return;
+
+    const ok = window.confirm(`Удалить тренера «${trainer.name}»? Его занятия останутся в расписании, но без привязки к тренеру.`);
+    if (!ok) return;
+
+    deleteBtn.disabled = true;
+    const { error } = await window.sb.from("trainers").delete().eq("id", trainer.id);
+    deleteBtn.disabled = false;
+
+    if (error) {
+      console.error("trainer delete:", error);
+      setMessage(trainerMessage, "Не удалось удалить тренера.");
+      return;
+    }
+
+    await loadTrainers();
+    await loadClasses();
+    setMessage(trainerMessage, "Тренер удалён.", "success");
+  });
+
   /* ---------- Schedule ---------- */
 
   const classForm = $("#class-form");
@@ -342,6 +708,7 @@
     classForm.reset();
     $("#class-id").value = "";
     $("#class-active").checked = true;
+    renderTrainerOptions(isTrainerMode && currentTrainer ? currentTrainer.id : "");
     $("#class-form-title").textContent = "Добавить занятие";
     $("#class-submit").textContent = "Добавить";
     $("#class-cancel").hidden = true;
@@ -356,7 +723,8 @@
     $("#class-weekday").value = String(item.weekday);
     $("#class-time").value = String(item.time).slice(0, 5);
     $("#class-title").value = item.title || "";
-    $("#class-trainer").value = item.trainer || "";
+    renderTrainerOptions(item.trainer_id || "", item.trainer || "");
+    if (item.trainer_id) $("#class-trainer").value = item.trainer_id;
     $("#class-level").value = item.level || "Все уровни";
     $("#class-direction").value = item.direction || "";
     $("#class-duration").value = item.duration || "";
@@ -373,16 +741,20 @@
     const list = $("#classes-list");
     list.innerHTML = "";
 
-    if (!classes.length) {
+    const visibleClasses = isTrainerMode && currentTrainer
+      ? classes.filter((item) => item.trainer_id === currentTrainer.id || (!item.trainer_id && item.trainer === currentTrainer.name))
+      : classes;
+
+    if (!visibleClasses.length) {
       const empty = document.createElement("p");
       empty.className = "table-empty";
-      empty.textContent = "Занятий пока нет. Добавьте первое.";
+      empty.textContent = isTrainerMode ? "Ваших занятий пока нет. Добавьте первое." : "Занятий пока нет. Добавьте первое.";
       list.append(empty);
       return;
     }
 
     for (let day = 1; day <= 7; day++) {
-      const items = classes.filter((item) => Number(item.weekday) === day);
+      const items = visibleClasses.filter((item) => Number(item.weekday) === day);
       if (!items.length) continue;
 
       const group = document.createElement("div");
@@ -412,7 +784,7 @@
           strong.append(" ", badge);
         }
         const meta = document.createElement("span");
-        meta.textContent = [item.trainer, item.level, item.duration].filter(Boolean).join(" · ");
+        meta.textContent = [trainerDisplayName(item), item.level, item.duration].filter(Boolean).join(" · ");
         info.append(strong, meta);
 
         const direction = document.createElement("div");
@@ -447,23 +819,34 @@
     const list = $("#classes-list");
     list.innerHTML = '<p class="table-empty">Загружаем расписание…</p>';
 
-    const { data, error } = await window.sb
+    let result = await window.sb
       .from("class_sessions")
-      .select("id, weekday, time, title, trainer, level, direction, duration, active")
+      .select("id, weekday, time, title, trainer, trainer_id, level, direction, duration, active")
       .order("weekday", { ascending: true })
       .order("time", { ascending: true });
 
+    if (result.error && /trainer_id/.test(result.error.message || "")) {
+      result = await window.sb
+        .from("class_sessions")
+        .select("id, weekday, time, title, trainer, level, direction, duration, active")
+        .order("weekday", { ascending: true })
+        .order("time", { ascending: true });
+    }
+
+    const { data, error } = result;
+
     if (error) {
       console.error("classes:", error);
-      const missing = error.code === "42P01" || error.code === "PGRST205" || /could not find the table|does not exist/i.test(error.message || "");
+      const missing = isMissingTable(error);
       list.innerHTML = `<p class="table-empty">${missing
-        ? "Таблица class_sessions не создана. Выполните supabase/admin.sql."
+        ? "Таблица class_sessions не создана. Выполните supabase/setup-admin.sql."
         : "Не удалось загрузить расписание."}</p>`;
       return;
     }
 
     classes = data || [];
     renderClasses();
+    renderTrainerOptions($("#class-trainer")?.value || "");
   };
 
   classForm?.addEventListener("submit", async (event) => {
@@ -481,11 +864,23 @@
       return;
     }
 
+    const trainerSelect = $("#class-trainer");
+    const selectedOption = trainerSelect.selectedOptions && trainerSelect.selectedOptions[0];
+    const trainerId = isTrainerMode && currentTrainer
+      ? currentTrainer.id
+      : (trainerSelect.value || null);
+    const trainerName = isTrainerMode && currentTrainer
+      ? currentTrainer.name
+      : ((selectedOption && (selectedOption.dataset.name || selectedOption.textContent.trim())) || "");
+
     const payload = {
       weekday,
       time,
       title,
-      trainer: $("#class-trainer").value.trim(),
+      trainer: trainerId
+        ? (trainers.find((trainer) => trainer.id === trainerId)?.name || trainerName)
+        : trainerName,
+      trainer_id: trainerId,
       level: $("#class-level").value,
       direction,
       duration: $("#class-duration").value.trim(),
@@ -493,9 +888,19 @@
     };
 
     setBusy(classForm, true, "Сохраняем…");
-    const { error } = id
+    let saveResult = id
       ? await window.sb.from("class_sessions").update(payload).eq("id", id)
       : await window.sb.from("class_sessions").insert(payload);
+
+    if (saveResult.error && /trainer_id/.test(saveResult.error.message || "")) {
+      const legacyPayload = { ...payload };
+      delete legacyPayload.trainer_id;
+      saveResult = id
+        ? await window.sb.from("class_sessions").update(legacyPayload).eq("id", id)
+        : await window.sb.from("class_sessions").insert(legacyPayload);
+    }
+
+    const error = saveResult.error;
     setBusy(classForm, false);
 
     if (error) {

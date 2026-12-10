@@ -261,15 +261,124 @@
 
   /* ---------- Расписание из базы ---------- */
 
+  /* ---------- Тренеры и расписание из базы ---------- */
+
+  const initialsOf = (name) =>
+    String(name || "")
+      .split(/\s+/)
+      .filter(Boolean)
+      .slice(0, 2)
+      .map((word) => word[0])
+      .join("")
+      .toUpperCase() || "—";
+
+  const tagsArray = (tags) => {
+    if (Array.isArray(tags)) return tags.map((tag) => String(tag).trim()).filter(Boolean);
+    if (typeof tags === "string" && tags.trim()) return tags.split(",").map((tag) => tag.trim()).filter(Boolean);
+    return [];
+  };
+
+  const loadTrainers = async () => {
+    if (!window.sb) return;
+    const grid = document.getElementById("team-grid");
+    if (!grid) return;
+
+    try {
+      const { data, error } = await window.sb
+        .from("trainers")
+        .select("name, role, bio, tags, photo_url")
+        .eq("active", true)
+        .order("sort_order", { ascending: true })
+        .order("name", { ascending: true });
+
+      if (error || !data || !data.length) return;
+
+      grid.innerHTML = "";
+
+      data.forEach((trainer, index) => {
+        const card = document.createElement("article");
+        card.className = "team-card";
+
+        if (trainer.photo_url) {
+          const photo = document.createElement("img");
+          photo.className = "team-photo";
+          photo.src = trainer.photo_url;
+          photo.alt = trainer.name || "";
+          photo.loading = "lazy";
+          card.append(photo);
+        } else {
+          const avatar = document.createElement("div");
+          avatar.className = "team-avatar tone-" + ((index % 3) + 1);
+          avatar.setAttribute("aria-hidden", "true");
+          avatar.textContent = initialsOf(trainer.name);
+          card.append(avatar);
+        }
+
+        const heading = document.createElement("h3");
+        heading.textContent = trainer.name || "";
+
+        const role = document.createElement("p");
+        role.className = "team-role";
+        role.textContent = trainer.role || "";
+
+        const bio = document.createElement("p");
+        bio.className = "team-bio";
+        bio.textContent = trainer.bio || "";
+
+        card.append(heading, role, bio);
+
+        const tags = tagsArray(trainer.tags);
+        if (tags.length) {
+          const tagsWrap = document.createElement("p");
+          tagsWrap.className = "team-tags";
+          tags.forEach((tag) => {
+            const span = document.createElement("span");
+            span.textContent = tag;
+            tagsWrap.append(span);
+          });
+          card.append(tagsWrap);
+        }
+
+        grid.append(card);
+      });
+    } catch (error) {
+      console.warn("Тренеры из базы недоступны, показываем карточки из разметки.", error);
+    }
+  };
+
   const loadScheduleFromDb = async () => {
     if (!window.sb) return;
     try {
-      const { data, error } = await window.sb
+      const nameByTrainerId = {};
+      try {
+        const trainersRes = await window.sb
+          .from("trainers")
+          .select("id, name")
+          .order("name", { ascending: true });
+        if (!trainersRes.error && trainersRes.data) {
+          trainersRes.data.forEach((trainer) => {
+            nameByTrainerId[trainer.id] = trainer.name;
+          });
+        }
+      } catch (_) {
+        /* таблица тренеров может отсутствовать до миграции — не критично */
+      }
+
+      let result = await window.sb
         .from("class_sessions")
-        .select("weekday, time, title, trainer, level, direction, duration")
+        .select("weekday, time, title, trainer, trainer_id, level, direction, duration")
         .eq("active", true)
         .order("time", { ascending: true });
 
+      if (result.error && /trainer_id/.test(result.error.message || "")) {
+        result = await window.sb
+          .from("class_sessions")
+          .select("weekday, time, title, trainer, level, direction, duration")
+          .eq("active", true)
+          .order("time", { ascending: true });
+      }
+
+      const { data, error } = result;
       if (error || !data || !data.length) return;
 
       const next = { 1: [], 2: [], 3: [], 4: [], 5: [], 6: [], 7: [] };
@@ -279,7 +388,7 @@
         next[day].push({
           time: String(row.time || "").slice(0, 5),
           title: row.title || "",
-          trainer: row.trainer || "",
+          trainer: nameByTrainerId[row.trainer_id] || row.trainer || "",
           level: row.level || "Все уровни",
           direction: row.direction || "",
           duration: row.duration || ""
@@ -293,6 +402,7 @@
     }
   };
 
+  loadTrainers();
   loadScheduleFromDb();
 
   /* ---------- Booking dialog ---------- */

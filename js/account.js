@@ -106,13 +106,30 @@
   const checkAdminLink = async (session) => {
     const link = $("#admin-link");
     if (!link || !window.sb) return;
+    link.hidden = true;
+    link.textContent = "Админка";
     try {
       const { data } = await window.sb
         .from("admins")
         .select("user_id")
         .eq("user_id", session.user.id)
         .maybeSingle();
-      link.hidden = !data;
+
+      if (data) {
+        link.hidden = false;
+        return;
+      }
+
+      const trainerRes = await window.sb
+        .from("trainers")
+        .select("id")
+        .eq("user_id", session.user.id)
+        .maybeSingle();
+
+      if (!trainerRes.error && trainerRes.data) {
+        link.textContent = "Мои занятия";
+        link.hidden = false;
+      }
     } catch (error) {
       link.hidden = true;
     }

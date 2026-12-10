@@ -1018,6 +1018,15 @@ body.dialog-open {
     linear-gradient(145deg, #8d7c70, #4d4038);
 }
 
+.team-photo {
+  display: block;
+  width: 100%;
+  aspect-ratio: 4 / 3.2;
+  margin-bottom: 20px;
+  border-radius: var(--radius);
+  object-fit: cover;
+}
+
 .team-card h3 {
   font-size: 28px;
 }

@@ -339,6 +339,96 @@
   vertical-align: middle;
 }
 
+/* ---------- Trainers ---------- */
+
+.field-hint {
+  margin-top: 6px;
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.4;
+}
+
+.trainer-form .trainer-wide {
+  grid-column: span 2;
+}
+
+.trainer-form textarea {
+  min-height: 64px;
+  padding: 10px 12px;
+  border: 1px solid var(--line-strong);
+  border-radius: 12px;
+  background: var(--bg);
+  font: inherit;
+  resize: vertical;
+}
+
+.trainers-list {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.trainer-row {
+  display: grid;
+  grid-template-columns: 56px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 16px;
+  padding: 14px 18px;
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  background: var(--cream);
+}
+
+.trainer-avatar {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 56px;
+  height: 56px;
+  border-radius: 50%;
+  background: var(--olive);
+  color: var(--cream);
+  font-family: var(--font-display);
+  font-size: 20px;
+  overflow: hidden;
+}
+
+.trainer-avatar img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.trainer-info strong {
+  display: block;
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.trainer-info .trainer-role-text {
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.trainer-info .trainer-meta {
+  margin-top: 3px;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.trainer-access {
+  display: inline-block;
+  margin-left: 8px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: rgba(84, 90, 51, 0.12);
+  color: var(--olive-2);
+  font-size: 11px;
+  font-weight: 600;
+  text-transform: uppercase;
+  vertical-align: middle;
+}
+
 /* ---------- Denied / misc ---------- */
 
 .denied-email {
@@ -436,7 +526,23 @@
   }
 
   .class-form .check,
-  .class-form-actions {
+  .class-form-actions,
+  .trainer-form .trainer-wide {
     grid-column: auto;
+  }
+
+  .trainer-row {
+    grid-template-columns: 48px minmax(0, 1fr);
+    gap: 12px;
+  }
+
+  .trainer-avatar {
+    width: 48px;
+    height: 48px;
+  }
+
+  .trainer-row .class-actions {
+    grid-column: 2;
+    justify-content: flex-start;
   }
 }

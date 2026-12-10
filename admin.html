@@ -21,7 +21,7 @@
         <span class="logo-text">PILATES</span><span class="logo-accent">LAB</span>
       </a>
       <div class="header-actions">
-        <span class="admin-role">Админка</span>
+        <span class="admin-role" id="role-badge">Админка</span>
         <a class="account-link" href="index.html">На сайт</a>
         <button class="btn btn-ghost btn-sm" type="button" id="logout" hidden>Выйти</button>
       </div>
@@ -62,7 +62,7 @@
         <div class="auth-card">
           <p class="eyebrow"><span></span>Доступ</p>
           <h1 class="auth-title" id="denied-title">Нет доступа</h1>
-          <p class="auth-lead" id="denied-text">Этот аккаунт не добавлен в администраторы студии.</p>
+          <p class="auth-lead" id="denied-text">Этот аккаунт не добавлен ни администратором, ни тренером студии.</p>
           <p class="denied-email" id="denied-email"></p>
           <div class="denied-actions">
             <button class="btn btn-primary" type="button" id="denied-logout">Войти другим аккаунтом</button>
@@ -81,7 +81,7 @@
           </div>
         </div>
 
-        <div class="stats">
+        <div class="stats" id="stats">
           <div class="stat-card">
             <span class="stat-label">Новые заявки</span>
             <strong class="stat-value" id="stat-new">0</strong>
@@ -99,6 +99,7 @@
         <div class="panel-tabs" role="tablist" aria-label="Разделы админки">
           <button class="panel-tab" type="button" role="tab" aria-selected="true" aria-controls="panel-bookings" data-panel="bookings">Заявки</button>
           <button class="panel-tab" type="button" role="tab" aria-selected="false" aria-controls="panel-schedule" data-panel="schedule">Расписание</button>
+          <button class="panel-tab" type="button" role="tab" aria-selected="false" aria-controls="panel-trainers" data-panel="trainers" id="tab-trainers">Тренеры</button>
         </div>
 
         <section class="panel" id="panel-bookings" role="tabpanel">
@@ -175,7 +176,10 @@
               </div>
               <div class="field">
                 <label for="class-trainer">Инструктор</label>
-                <input id="class-trainer" type="text" placeholder="Мария Соколова">
+                <select id="class-trainer">
+                  <option value="">— без тренера —</option>
+                </select>
+                <p class="field-hint">Тренеры добавляются во вкладке «Тренеры».</p>
               </div>
               <div class="field">
                 <label for="class-level">Уровень</label>
@@ -217,6 +221,60 @@
 
           <div class="classes" id="classes-list" aria-live="polite"></div>
         </section>
+
+        <section class="panel" id="panel-trainers" role="tabpanel" hidden>
+          <div class="class-form-card">
+            <div class="class-form-head">
+              <h2 id="trainer-form-title">Добавить тренера</h2>
+              <p>Карточка тренера подтягивается на сайт в раздел «Команда». Неактивные тренеры на сайте не показываются.</p>
+            </div>
+
+            <form class="class-form trainer-form" id="trainer-form" novalidate>
+              <input type="hidden" id="trainer-id" value="">
+              <div class="field">
+                <label for="trainer-name">Имя *</label>
+                <input id="trainer-name" type="text" placeholder="Мария Соколова" required>
+              </div>
+              <div class="field">
+                <label for="trainer-role">Специализация</label>
+                <input id="trainer-role" type="text" placeholder="Мат · стретчинг">
+              </div>
+              <div class="field">
+                <label for="trainer-sort">Порядок на сайте</label>
+                <input id="trainer-sort" type="number" min="0" step="1" value="10">
+              </div>
+              <div class="field">
+                <label for="trainer-photo">Ссылка на фото (необязательно)</label>
+                <input id="trainer-photo" type="url" placeholder="https://…">
+              </div>
+              <div class="field trainer-wide">
+                <label for="trainer-bio">Описание для сайта</label>
+                <textarea id="trainer-bio" rows="3" placeholder="Несколько предложений о тренере…"></textarea>
+              </div>
+              <div class="field trainer-wide">
+                <label for="trainer-tags">Теги (через запятую)</label>
+                <input id="trainer-tags" type="text" placeholder="Мат, Стретчинг">
+              </div>
+              <div class="field trainer-wide">
+                <label for="trainer-user">UUID аккаунта тренера (необязательно)</label>
+                <input id="trainer-user" type="text" placeholder="Из Supabase → Authentication → Users">
+                <p class="field-hint">Если заполнено, этот человек сможет сам вести свои занятия: вход на этой странице админки, без доступа к заявкам.</p>
+              </div>
+              <label class="check class-active">
+                <input id="trainer-active" type="checkbox" checked>
+                <span>Показывать на сайте</span>
+              </label>
+
+              <div class="class-form-actions">
+                <button class="btn btn-primary" type="submit" id="trainer-submit">Добавить</button>
+                <button class="btn btn-ghost" type="button" id="trainer-cancel" hidden>Отмена</button>
+              </div>
+              <p class="auth-message" id="trainer-message" hidden></p>
+            </form>
+          </div>
+
+          <div class="trainers-list" id="trainers-list" aria-live="polite"></div>
+        </section>
       </section>
 
     </div>
@@ -231,6 +289,6 @@
   <script src="js/config.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="js/supabase-client.js"></script>
-  <script src="js/admin.js?v=1"></script>
+  <script src="js/admin.js?v=2"></script>
 </body>
 </html>
