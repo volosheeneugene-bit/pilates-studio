@@ -35,6 +35,8 @@ create policy "admins_select_self"
   to authenticated
   using (auth.uid() = user_id);
 
+grant select on public.admins to authenticated;
+
 -- ---------- Заявки: доступ администратора ----------
 
 drop policy if exists "bookings_select_admin" on public.bookings;
