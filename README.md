@@ -36,7 +36,8 @@ pilates-studio/
 ├── supabase/
 │   ├── schema.sql        # bookings + RLS
 │   ├── admin.sql         # админы, доступ к заявкам, class_sessions
-│   └── seed-classes.sql  # стартовое расписание
+│   ├── seed-classes.sql  # стартовое расписание
+│   └── setup-admin.sql   # admin.sql + seed одним файлом
 └── assets/           # фото и фавикон
 ```
 
@@ -135,10 +136,10 @@ http://localhost:8080/account.html
 
 ### Подключение
 
-1. Выполните `supabase/admin.sql` в SQL Editor.
-2. Если расписание нужно заполнить демо-данными — выполните `supabase/seed-classes.sql`
-   (он сработает только если таблица `class_sessions` пустая).
-3. Создайте аккаунт через `account.html`, затем назначьте его администратором:
+1. Выполните `supabase/setup-admin.sql` в SQL Editor — он создаёт таблицы
+   (`admins`, `class_sessions`) и, если расписание пустое, заполняет его демо-данными.
+   Скрипт можно запускать повторно.
+2. Создайте аккаунт через `account.html`, затем назначьте его администратором:
 
 ```sql
 insert into public.admins (user_id)
