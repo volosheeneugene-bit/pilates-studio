@@ -343,6 +343,28 @@
 
   /* ---------- Forms ---------- */
 
+  const saveToCabinet = async (payload) => {
+    if (!window.sb) return;
+    try {
+      const { data } = await window.sb.auth.getSession();
+      const session = data && data.session;
+      if (!session) return;
+
+      const { error } = await window.sb.from("bookings").insert({
+        user_id: session.user.id,
+        name: payload.name,
+        phone: payload.phone,
+        direction: payload.direction,
+        date: payload.date || null,
+        time: payload.time || null,
+        comment: payload.comment || null
+      });
+      if (error) console.warn("Запись не сохранена в кабинете:", error);
+    } catch (error) {
+      console.warn("Кабинет недоступен:", error);
+    }
+  };
+
   const formatPhone = (input) => {
     let digits = input.value.replace(/\D/g, "");
     if (!digits) { input.value = ""; return; }
@@ -476,6 +498,8 @@
         } else {
           await new Promise((resolve) => setTimeout(resolve, 600));
         }
+
+        if (!payload.honeypot) await saveToCabinet(payload);
 
         const success = form.parentElement.querySelector(".form-success");
         form.hidden = true;

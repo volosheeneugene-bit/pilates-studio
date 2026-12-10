@@ -34,6 +34,7 @@
       </nav>
 
       <div class="header-actions">
+        <a class="account-link" href="account.html">Кабинет</a>
         <button class="btn btn-primary btn-sm" type="button" data-open-booking>Записаться</button>
         <button class="burger" type="button" aria-label="Открыть меню" aria-expanded="false" aria-controls="mobile-menu">
           <span></span><span></span>
@@ -50,6 +51,7 @@
         <a href="#team">Команда</a>
         <a href="#contact">Контакты</a>
       </nav>
+      <a class="mobile-account" href="account.html">Личный кабинет <span aria-hidden="true">→</span></a>
       <button class="btn btn-primary" type="button" data-open-booking>Записаться на занятие</button>
       <p class="mobile-menu-note">Москва · ул. Примерная, 12<br>Ежедневно 08:00–22:00</p>
     </div>
@@ -455,6 +457,7 @@
           <li><a href="#schedule">Расписание</a></li>
           <li><a href="#pricing">Цены</a></li>
           <li><a href="#faq">Вопросы</a></li>
+          <li><a href="account.html">Личный кабинет</a></li>
         </ul>
       </div>
       <div>
@@ -543,6 +546,9 @@
     </div>
   </dialog>
 
-  <script src="js/main.js?v=2"></script>
+  <script src="js/config.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="js/supabase-client.js"></script>
+  <script src="js/main.js?v=3"></script>
 </body>
 </html>

@@ -56,6 +56,48 @@ const FORM = {
 Альтернативы: Web3Forms (нужен `accessKey`), n8n/webhook, Telegram-бот через свой сервер.
 Защита от спама: скрытое поле `_gotcha`.
 
+## Личный кабинет (Supabase)
+
+Кабинет — отдельная страница `account.html`: регистрация и вход по email/паролю, список своих записей.
+Данные хранятся в Supabase (Postgres), доступ ограничен RLS-политиками.
+
+### Подключение
+
+1. Создайте проект на [supabase.com](https://supabase.com) (можно войти через GitHub).
+2. Откройте **Project Settings → API** и скопируйте:
+   - **Project URL**;
+   - **anon public** key.
+3. Вставьте их в `js/config.js`:
+
+```js
+window.SUPABASE_CONFIG = {
+  url: "https://xxxx.supabase.co",
+  anonKey: "eyJhbGciOi..."
+};
+```
+
+4. Откройте **SQL Editor → New query**, вставьте содержимое `supabase/schema.sql` и нажмите **Run**.
+5. **Authentication → URL Configuration**:
+   - Site URL: `https://volosheeneugene-bit.github.io/pilates-studio/`
+   - Redirect URLs: добавьте тот же адрес и `http://localhost:8080/**`.
+
+### Подтверждение почты
+
+По умолчанию Supabase требует подтвердить email после регистрации.
+Для MVP можно отключить: **Authentication → Sign In / Providers → Email → Confirm email → OFF**.
+Перед реальным запуском лучше включить обратно.
+
+### Как это работает
+
+- Гость заполняет форму на главной → заявка уходит на Formspree (как раньше).
+- Авторизованный пользователь → заявка уходит на Formspree **и** сохраняется в таблицу `bookings`.
+- В кабинете видны только свои записи (RLS: `auth.uid() = user_id`).
+- `service_role` key в браузере использовать нельзя — только `anon`.
+
+### Ограничения MVP
+
+Нет отмены/переноса, абонементов и админки. Статусы записей (`new`, `confirmed`, `cancelled`, `done`) меняются вручную в Supabase.
+
 ## Что заменить перед публикацией
 
 - Название студии и логотип (`PILATES LAB` в шапке и футере).

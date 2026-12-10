@@ -286,6 +286,16 @@ p {
   gap: 16px;
 }
 
+.account-link {
+  color: var(--muted);
+  font-size: 14px;
+  transition: color 0.2s ease;
+}
+
+.account-link:hover {
+  color: var(--ink);
+}
+
 .burger {
   display: none;
   width: 42px;
@@ -345,6 +355,15 @@ p {
 
 .mobile-menu .btn {
   width: 100%;
+}
+
+.mobile-account {
+  display: inline-block;
+  margin: 0 0 18px;
+  color: var(--olive);
+  font-size: 15px;
+  text-decoration: underline;
+  text-underline-offset: 4px;
 }
 
 .mobile-menu-note {
@@ -1556,6 +1575,9 @@ body.dialog-open {
     --header-h: 68px;
   }
   .nav {
+    display: none;
+  }
+  .account-link {
     display: none;
   }
   .burger {
