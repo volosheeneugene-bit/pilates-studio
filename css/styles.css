@@ -1036,46 +1036,6 @@ body.dialog-open {
   color: var(--muted);
 }
 
-/* ---------- Reviews ---------- */
-
-.reviews-grid {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 22px;
-}
-
-.review {
-  margin: 0;
-  padding: 28px;
-  background: var(--bg);
-  border-radius: var(--radius-lg);
-  display: flex;
-  flex-direction: column;
-  gap: 14px;
-}
-
-.stars {
-  color: var(--olive);
-  letter-spacing: 0.16em;
-  font-size: 14px;
-}
-
-.review blockquote {
-  margin: 0;
-  font-family: var(--font-display);
-  font-size: 22px;
-  line-height: 1.35;
-  flex: 1;
-}
-
-.review figcaption {
-  font-size: 12px;
-  font-weight: 600;
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
-  color: var(--muted);
-}
-
 /* ---------- FAQ ---------- */
 
 .faq-wrap {
@@ -1088,6 +1048,25 @@ body.dialog-open {
 .faq-wrap .section-head {
   display: block;
   margin: 0;
+}
+
+.faq-aside {
+  max-width: 26ch;
+  margin-top: 20px;
+  font-size: 13px;
+  line-height: 1.6;
+  color: var(--muted);
+}
+
+.faq-aside a {
+  color: var(--ink);
+  border-bottom: 1px solid var(--line-strong);
+  transition: color 0.2s ease, border-color 0.2s ease;
+}
+
+.faq-aside a:hover {
+  color: var(--olive);
+  border-color: var(--olive);
 }
 
 .faq {
@@ -1603,8 +1582,7 @@ body.dialog-open {
   .faq-wrap .section-head {
     margin-bottom: 12px;
   }
-  .team-grid,
-  .reviews-grid {
+  .team-grid {
     grid-template-columns: 1fr;
     max-width: 620px;
   }
@@ -1695,12 +1673,8 @@ body.dialog-open {
   .hero h1 {
     font-size: clamp(40px, 11vw, 62px);
   }
-  .team-grid,
-  .reviews-grid {
+  .team-grid {
     max-width: none;
-  }
-  .review blockquote {
-    font-size: 20px;
   }
 }
 
