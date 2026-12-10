@@ -463,7 +463,16 @@
             headers: { "Content-Type": "application/json", Accept: "application/json" },
             body: JSON.stringify(body)
           });
-          if (!response.ok) throw new Error("Request failed");
+          let result = null;
+          try {
+            result = await response.json();
+          } catch (_) {
+            /* ответ может быть пустым — не критично */
+          }
+          if (!response.ok || (result && result.ok === false)) {
+            console.error("Formspree:", response.status, result || "(пустой ответ)");
+            throw new Error("Request failed");
+          }
         } else {
           await new Promise((resolve) => setTimeout(resolve, 600));
         }
@@ -474,7 +483,7 @@
         form.parentElement.scrollIntoView({ behavior: "smooth", block: "nearest" });
       } catch (error) {
         const note = form.querySelector("[data-form-note]");
-        if (note) note.textContent = "Не удалось отправить заявку. Попробуйте ещё раз или позвоните нам.";
+        if (note) note.textContent = "Не удалось отправить. Проверьте интернет, отключите блокировщик рекламы или позвоните нам: +7 (999) 123-45-67.";
       } finally {
         submit.disabled = false;
         submit.textContent = original;
