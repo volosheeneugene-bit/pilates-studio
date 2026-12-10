@@ -96,6 +96,23 @@ window.SUPABASE_CONFIG = {
 Для MVP можно отключить: **Authentication → Sign In / Providers → Email → Confirm email → OFF**.
 Перед реальным запуском лучше включить обратно.
 
+### Восстановление пароля
+
+- На странице входа есть «Забыли пароль?»: вводится email, Supabase отправляет ссылку.
+- Ссылка ведёт обратно на `account.html`, где задаётся новый пароль.
+- В кабинете есть блок «Сменить пароль» для авторизованного пользователя.
+
+Чтобы ссылки работали, добавьте адреса в **Authentication → URL Configuration → Redirect URLs**:
+
+```
+https://volosheeneugene-bit.github.io/pilates-studio/account.html
+http://localhost:8080/account.html
+```
+
+Письма по умолчанию отправляет встроенный SMTP Supabase: он сильно ограничен по частоте
+и часто попадает в спам. Для реального запуска подключите свой SMTP
+(Settings → Auth → SMTP, например Resend или SendGrid).
+
 ### Как это работает
 
 - Гость заполняет форму на главной → заявка уходит на Formspree (как раньше).

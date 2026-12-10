@@ -13,6 +13,10 @@
   const setupNotice = $("#setup-notice");
   const loginForm = $("#login-form");
   const signupForm = $("#signup-form");
+  const resetForm = $("#reset-form");
+  const recoveryView = $("#recovery-view");
+  const recoveryForm = $("#recovery-form");
+  const passwordForm = $("#password-form");
   const bookingsBox = $("#bookings");
   const userEmail = $("#user-email");
   const logoutBtn = $("#logout");
@@ -30,6 +34,8 @@
     "Email not confirmed": "Сначала подтвердите почту — мы отправили письмо при регистрации.",
     "User already registered": "Такой email уже зарегистрирован. Войдите или восстановите пароль.",
     "Password should be at least 6 characters": "Пароль должен быть не короче 6 символов.",
+    "New password should be different from the old password.": "Новый пароль должен отличаться от старого.",
+    "Auth session missing!": "Ссылка устарела. Запросите новую.",
     "Unable to validate email address: invalid format": "Проверьте адрес почты."
   };
 
@@ -70,17 +76,27 @@
     });
     if (loginForm) loginForm.hidden = name !== "login";
     if (signupForm) signupForm.hidden = name !== "signup";
+    if (resetForm) resetForm.hidden = true;
     const form = name === "signup" ? signupForm : loginForm;
     if (form) form.querySelector("input")?.focus({ preventScroll: true });
   };
 
   const showAuth = () => {
     if (dashboard) dashboard.hidden = true;
+    if (recoveryView) recoveryView.hidden = true;
     if (authView) authView.hidden = false;
+  };
+
+  const showRecovery = () => {
+    if (authView) authView.hidden = true;
+    if (dashboard) dashboard.hidden = true;
+    if (recoveryView) recoveryView.hidden = false;
+    recoveryForm?.elements.password.focus({ preventScroll: true });
   };
 
   const showDashboard = (session) => {
     if (authView) authView.hidden = true;
+    if (recoveryView) recoveryView.hidden = true;
     if (dashboard) dashboard.hidden = false;
     if (userEmail) userEmail.textContent = session.user.email || "";
     loadBookings();
@@ -189,11 +205,33 @@
       return;
     }
 
+    const initialHash = window.location.hash;
+    const hashParams = new URLSearchParams(initialHash.replace(/^#/, ""));
+    const isRecovery = hashParams.get("type") === "recovery";
+    const linkError = hashParams.get("error_code") || hashParams.get("error");
+
     const { data } = await window.sb.auth.getSession();
-    if (data.session) showDashboard(data.session);
-    else showAuth();
+
+    if (isRecovery && data.session) {
+      showRecovery();
+    } else if (data.session) {
+      showDashboard(data.session);
+    } else {
+      showAuth();
+      if (isRecovery || linkError) {
+        switchTab("login");
+        setMessage(loginForm, "Ссылка недействительна или устарела. Запросите новую.", "error");
+      }
+    }
+
+    if (linkError) history.replaceState(null, "", window.location.pathname);
 
     window.sb.auth.onAuthStateChange((event, session) => {
+      if (event === "INITIAL_SESSION") return;
+      if (event === "PASSWORD_RECOVERY") {
+        showRecovery();
+        return;
+      }
       if (event === "SIGNED_OUT" || !session) {
         showAuth();
         return;
@@ -297,6 +335,132 @@
     }
 
     setMessage(signupForm, "Аккаунт создан. Подтвердите почту по ссылке из письма — и войдите.", "success");
+  });
+
+  /* ---------- Password reset request ---------- */
+
+  $("#reset-open")?.addEventListener("click", () => {
+    if (loginForm) loginForm.hidden = true;
+    if (resetForm) {
+      resetForm.hidden = false;
+      setMessage(resetForm, "");
+      resetForm.elements.email.focus();
+    }
+  });
+
+  $("#reset-back")?.addEventListener("click", () => {
+    if (resetForm) resetForm.hidden = true;
+    if (loginForm) {
+      loginForm.hidden = false;
+      setMessage(loginForm, "");
+      loginForm.elements.email.focus();
+    }
+  });
+
+  resetForm?.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    setMessage(resetForm, "");
+
+    const email = resetForm.elements.email.value.trim();
+    if (!email) {
+      setMessage(resetForm, "Введите email.");
+      return;
+    }
+
+    setBusy(resetForm, true, "Отправляем…");
+    const { error } = await window.sb.auth.resetPasswordForEmail(email, {
+      redirectTo: window.location.origin + window.location.pathname
+    });
+    setBusy(resetForm, false);
+
+    if (error) {
+      console.error("reset:", error);
+      const text = error.message || "";
+      const limit = /once every|only request|rate limit/i.test(text);
+      const invalid = /is invalid|invalid format/i.test(text);
+      setMessage(resetForm, limit
+        ? "Слишком часто. Подождите минуту и попробуйте снова."
+        : invalid
+          ? "Проверьте адрес почты."
+          : (ERROR_MESSAGES[error.message] || "Не удалось отправить письмо. Попробуйте ещё раз."));
+      return;
+    }
+
+    setMessage(resetForm, "Если такой аккаунт существует, мы отправили письмо со ссылкой. Проверьте почту и папку «Спам».", "success");
+  });
+
+  /* ---------- New password ---------- */
+
+  const validateNewPassword = (form) => {
+    const password = form.elements.password.value;
+    const repeat = form.elements.password2.value;
+    if (password.length < 6) return "Пароль должен быть не короче 6 символов.";
+    if (password !== repeat) return "Пароли не совпадают.";
+    return null;
+  };
+
+  recoveryForm?.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    setMessage(recoveryForm, "");
+
+    const problem = validateNewPassword(recoveryForm);
+    if (problem) {
+      setMessage(recoveryForm, problem);
+      return;
+    }
+
+    setBusy(recoveryForm, true, "Сохраняем…");
+    const { error } = await window.sb.auth.updateUser({
+      password: recoveryForm.elements.password.value
+    });
+    setBusy(recoveryForm, false);
+
+    if (error) {
+      console.error("recovery:", error);
+      setMessage(recoveryForm, ERROR_MESSAGES[error.message] || "Не удалось сохранить пароль. Запросите новую ссылку.");
+      return;
+    }
+
+    recoveryForm.reset();
+    history.replaceState(null, "", window.location.pathname);
+    setMessage(recoveryForm, "Пароль обновлён. Открываем кабинет…", "success");
+
+    const { data } = await window.sb.auth.getSession();
+    window.setTimeout(() => {
+      if (data.session) {
+        showDashboard(data.session);
+      } else {
+        showAuth();
+        switchTab("login");
+        setMessage(loginForm, "Пароль обновлён. Войдите с новым паролем.", "success");
+      }
+    }, 1200);
+  });
+
+  passwordForm?.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    setMessage(passwordForm, "");
+
+    const problem = validateNewPassword(passwordForm);
+    if (problem) {
+      setMessage(passwordForm, problem);
+      return;
+    }
+
+    setBusy(passwordForm, true, "Сохраняем…");
+    const { error } = await window.sb.auth.updateUser({
+      password: passwordForm.elements.password.value
+    });
+    setBusy(passwordForm, false);
+
+    if (error) {
+      console.error("password:", error);
+      setMessage(passwordForm, ERROR_MESSAGES[error.message] || "Не удалось обновить пароль. Попробуйте ещё раз.");
+      return;
+    }
+
+    passwordForm.reset();
+    setMessage(passwordForm, "Пароль обновлён.", "success");
   });
 
   /* ---------- Logout ---------- */

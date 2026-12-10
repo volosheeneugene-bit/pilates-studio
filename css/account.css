@@ -302,6 +302,42 @@
   padding-top: 4px;
 }
 
+/* ---------- Password ---------- */
+
+.auth-hint {
+  color: var(--muted);
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+.security-card {
+  margin: 0 0 24px;
+  padding: 22px 24px;
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  background: var(--bg);
+}
+
+.security-head {
+  margin-bottom: 16px;
+}
+
+.security-head h2 {
+  margin: 0 0 4px;
+  font-family: var(--font-body);
+  font-size: 16px;
+  font-weight: 600;
+}
+
+.security-head p {
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.security-card .auth-form .btn {
+  align-self: flex-start;
+}
+
 /* ---------- Footer ---------- */
 
 .account-footer {
