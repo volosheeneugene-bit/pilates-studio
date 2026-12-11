@@ -12,7 +12,7 @@
   <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,500;0,600;1,400;1,500&family=Manrope:wght@400;500;600;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="css/styles.css">
   <link rel="stylesheet" href="css/account.css">
-  <link rel="stylesheet" href="css/admin.css?v=2">
+  <link rel="stylesheet" href="css/admin.css?v=3">
 </head>
 <body class="admin-page">
   <header class="site-header">
@@ -207,6 +207,11 @@
                 <label for="class-duration">Длительность</label>
                 <input id="class-duration" type="text" placeholder="50 мин">
               </div>
+              <div class="field">
+                <label for="class-capacity">Количество мест</label>
+                <input id="class-capacity" type="number" min="1" max="50" step="1" value="8">
+                <p class="field-hint">Больше этого числа записей на одно занятие не примем.</p>
+              </div>
               <label class="check class-active">
                 <input id="class-active" type="checkbox" checked>
                 <span>Показывать на сайте</span>
@@ -290,6 +295,6 @@
   <script src="js/config.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="js/supabase-client.js"></script>
-  <script src="js/admin.js?v=4"></script>
+  <script src="js/admin.js?v=5"></script>
 </body>
 </html>

@@ -12,7 +12,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,500;0,600;1,400;1,500&family=Manrope:wght@400;500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="css/styles.css">
+  <link rel="stylesheet" href="css/styles.css?v=2">
   <noscript><style>.reveal { opacity: 1; transform: none; }</style></noscript>
 </head>
 <body>
@@ -414,6 +414,7 @@
               <div class="field">
                 <label for="contact-date">Дата</label>
                 <input id="contact-date" name="date" type="date">
+                <p class="field-error" data-error-for="date" hidden></p>
               </div>
               <div class="field">
                 <label for="contact-time">Время</label>
@@ -492,6 +493,7 @@
       <p class="dialog-context" id="dialog-context" hidden></p>
       <form class="js-booking-form" novalidate>
             <div class="hp" aria-hidden="true"><label>Не заполняйте это поле<input type="text" name="_gotcha" tabindex="-1" autocomplete="off"></label></div>
+            <input type="hidden" name="class_session_id" value="">
         <div class="field">
           <label for="dialog-name">Имя</label>
           <input id="dialog-name" name="name" type="text" autocomplete="name" placeholder="Как к вам обращаться" required>
@@ -519,6 +521,7 @@
           <div class="field">
             <label for="dialog-date">Дата</label>
             <input id="dialog-date" name="date" type="date">
+            <p class="field-error" data-error-for="date" hidden></p>
           </div>
           <div class="field">
             <label for="dialog-time">Время</label>
@@ -549,6 +552,6 @@
   <script src="js/config.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="js/supabase-client.js"></script>
-  <script src="js/main.js?v=6"></script>
+  <script src="js/main.js?v=7"></script>
 </body>
 </html>

@@ -182,6 +182,18 @@
     });
   };
 
+  // Занятость по занятиям: ключ "sessionId|дата" → занято мест.
+  // Заполняется из RPC class_availability после загрузки расписания.
+  let AVAILABILITY = {};
+
+  const seatsWord = (count) => {
+    const mod10 = count % 10;
+    const mod100 = count % 100;
+    if (mod10 === 1 && mod100 !== 11) return "место";
+    if (mod10 >= 2 && mod10 <= 4 && (mod100 < 10 || mod100 >= 20)) return "места";
+    return "мест";
+  };
+
   const renderSchedule = () => {
     if (!scheduleList) return;
     const items = SCHEDULE[currentDay] || [];
@@ -189,30 +201,47 @@
       scheduleList.innerHTML = '<p class="schedule-empty">В этот день занятий нет. Напишите нам — подберём удобное время.</p>';
       return;
     }
+    const occurrenceDate = nextDateForWeekday(currentDay);
+    const now = new Date();
     scheduleList.innerHTML = items.map((item) => {
-      const safe = {
-        title: escapeHtml(item.title),
-        trainer: escapeHtml(item.trainer),
-        level: escapeHtml(item.level),
-        direction: escapeHtml(item.direction),
-        duration: escapeHtml(item.duration),
-        time: escapeHtml(item.time)
-      };
+      const capacity = Number(item.capacity) || 8;
+      const taken = item.id ? AVAILABILITY[`${item.id}|${occurrenceDate}`] : undefined;
+      const startsAt = new Date(`${occurrenceDate}T${String(item.time).slice(0, 5)}:00`);
+      const isPast = startsAt < now;
+      const seatsLeft = typeof taken === "number" ? capacity - taken : null;
+      const isFull = seatsLeft !== null && seatsLeft <= 0;
+
+      let seatsHtml = "";
+      if (!isPast && seatsLeft !== null && seatsLeft > 0) {
+        seatsHtml = `<span class="schedule-seats">Осталось ${seatsLeft} ${seatsWord(seatsLeft)}</span>`;
+      } else if (isFull && !isPast) {
+        seatsHtml = '<span class="schedule-seats is-full">Мест нет</span>';
+      }
+
+      const button = isPast
+        ? '<button class="btn btn-ghost" type="button" disabled>Прошло</button>'
+        : isFull
+          ? '<button class="btn btn-ghost" type="button" disabled>Мест нет</button>'
+          : `<button class="btn btn-ghost" type="button"
+              data-open-booking
+              data-session-id="${item.id ? escapeHtml(item.id) : ""}"
+              data-direction="${escapeHtml(item.direction)}"
+              data-title="${escapeHtml(item.title)}"
+              data-trainer="${escapeHtml(item.trainer)}"
+              data-time="${escapeHtml(item.time)}"
+              data-seats-left="${seatsLeft !== null ? seatsLeft : ""}"
+              data-weekday="${currentDay}">Записаться</button>`;
+
       return `
-        <div class="schedule-row">
-          <div class="schedule-time">${safe.time}</div>
+        <div class="schedule-row${isPast ? " is-past" : ""}">
+          <div class="schedule-time">${escapeHtml(item.time)}</div>
           <div class="schedule-title">
-            <strong>${safe.title}</strong>
-            <span>${safe.trainer} · ${safe.duration}</span>
+            <strong>${escapeHtml(item.title)}</strong>
+            <span>${escapeHtml(item.trainer)} · ${escapeHtml(item.duration)}</span>
+            ${seatsHtml}
           </div>
-          <div class="schedule-level">${safe.level}</div>
-          <button class="btn btn-ghost" type="button"
-            data-open-booking
-            data-direction="${safe.direction}"
-            data-title="${safe.title}"
-            data-trainer="${safe.trainer}"
-            data-time="${safe.time}"
-            data-weekday="${currentDay}">Записаться</button>
+          <div class="schedule-level">${escapeHtml(item.level)}</div>
+          ${button}
         </div>`;
     }).join("");
   };
@@ -347,21 +376,23 @@
         /* таблица тренеров может отсутствовать до миграции — не критично */
       }
 
-      let result = await window.sb
-        .from("class_sessions")
-        .select("weekday, time, title, trainer, trainer_id, level, direction, duration")
-        .eq("active", true)
-        .order("time", { ascending: true });
-
-      if (result.error && /trainer_id/.test(result.error.message || "")) {
+      const attempts = [
+        "id, weekday, time, title, trainer, trainer_id, level, direction, duration, capacity",
+        "id, weekday, time, title, trainer, trainer_id, level, direction, duration",
+        "id, weekday, time, title, trainer, level, direction, duration"
+      ];
+      let result = null;
+      for (const columns of attempts) {
         result = await window.sb
           .from("class_sessions")
-          .select("weekday, time, title, trainer, level, direction, duration")
+          .select(columns)
           .eq("active", true)
           .order("time", { ascending: true });
+        if (!result.error) break;
+        if (!/trainer_id|capacity/.test(result.error.message || "")) break;
       }
 
-      const { data, error } = result;
+      const { data, error } = result || {};
       if (error || !data || !data.length) return;
 
       const next = { 1: [], 2: [], 3: [], 4: [], 5: [], 6: [], 7: [] };
@@ -369,16 +400,31 @@
         const day = Number(row.weekday);
         if (!next[day]) return;
         next[day].push({
+          id: row.id || null,
           time: String(row.time || "").slice(0, 5),
           title: row.title || "",
           trainer: nameByTrainerId[row.trainer_id] || row.trainer || "",
           level: row.level || "Все уровни",
           direction: row.direction || "",
-          duration: row.duration || ""
+          duration: row.duration || "",
+          capacity: Number(row.capacity) || 8
         });
       });
 
       SCHEDULE = next;
+
+      try {
+        const availability = await window.sb.rpc("class_availability");
+        if (!availability.error && availability.data) {
+          AVAILABILITY = {};
+          availability.data.forEach((row) => {
+            AVAILABILITY[`${row.class_session_id}|${row.date}`] = Number(row.taken) || 0;
+          });
+        }
+      } catch (_) {
+        /* RPC появится после миграции capacity-and-past.sql — не критично */
+      }
+
       renderSchedule();
     } catch (error) {
       console.warn("Расписание из базы недоступно, показываем демо-данные.", error);
@@ -417,6 +463,9 @@
     const time = trigger.dataset.time || "";
     const weekday = trigger.dataset.weekday ? Number(trigger.dataset.weekday) : null;
 
+    const sessionField = form.querySelector('input[name="class_session_id"]');
+    if (sessionField) sessionField.value = trigger.dataset.sessionId || "";
+
     const select = form.querySelector('select[name="direction"]');
     if (select && direction) {
       const option = [...select.options].find((opt) => opt.text.trim() === direction);
@@ -437,7 +486,14 @@
     }
 
     if (dialogContext) {
-      const context = [title || direction, weekday ? DAYS[weekday - 1] : "", time, trainer].filter(Boolean);
+      const seatsLeft = trigger.dataset.seatsLeft ? Number(trigger.dataset.seatsLeft) : null;
+      const context = [
+        title || direction,
+        weekday ? DAYS[weekday - 1] : "",
+        time,
+        trainer,
+        seatsLeft !== null && !Number.isNaN(seatsLeft) ? `осталось мест: ${seatsLeft}` : ""
+      ].filter(Boolean);
       dialogContext.textContent = context.join(" · ");
       dialogContext.hidden = context.length === 0;
     }
@@ -485,6 +541,7 @@
       direction: payload.direction,
       date: payload.date || null,
       time: payload.time || null,
+      class_session_id: payload.classSessionId || null,
       comment: payload.comment || null
     });
 
@@ -541,9 +598,26 @@
       showError(form, "direction", "Выберите направление");
       firstInvalid = firstInvalid || form.querySelector('[name="direction"]');
     }
+    const dateValue = String(data.get("date") || "");
+    const timeValue = String(data.get("time") || "");
+    const sessionValue = String(data.get("class_session_id") || "").trim();
+    const classSessionId = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(sessionValue)
+      ? sessionValue
+      : null;
+
     if (!consent) {
       showError(form, "consent", "Нужно согласие на обработку данных");
       firstInvalid = firstInvalid || form.querySelector('[name="consent"]');
+    }
+    if (dateValue && timeValue) {
+      const startsAt = new Date(`${dateValue}T${timeValue}:00`);
+      if (!Number.isNaN(startsAt.getTime()) && startsAt < new Date()) {
+        showError(form, "date", "Это время уже прошло. Выберите другую дату или время");
+        firstInvalid = firstInvalid || form.querySelector('[name="date"]');
+      }
+    } else if (dateValue && dateValue < toISODate(new Date())) {
+      showError(form, "date", "Выберите дату не раньше сегодняшней");
+      firstInvalid = firstInvalid || form.querySelector('[name="date"]');
     }
 
     if (firstInvalid) {
@@ -555,8 +629,9 @@
       name,
       phone,
       direction,
-      date: String(data.get("date") || ""),
-      time: String(data.get("time") || ""),
+      date: dateValue,
+      time: timeValue,
+      classSessionId,
       comment: String(data.get("comment") || "").trim(),
       honeypot
     };
@@ -607,6 +682,8 @@
         const text = (error && error.message) || "";
         let message = "Не удалось отправить. Проверьте интернет или позвоните нам: +7 (999) 123-45-67.";
         if (/Слишком много заявок/.test(text)) message = text;
+        else if (/прошедшее занятие/.test(text)) message = "Это время уже прошло. Выберите другую дату или время.";
+        else if (/нет мест/i.test(text)) message = "На это занятие мест не осталось. Выберите другое время или позвоните нам.";
         else if (/Укажите (имя|корректный телефон)/.test(text)) message = text;
         else if (/Комментарий слишком длинный/.test(text)) message = text;
         else if (!window.sb) message = "Форма временно недоступна. Позвоните нам: +7 (999) 123-45-67.";

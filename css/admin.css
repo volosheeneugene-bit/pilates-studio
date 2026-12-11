@@ -352,6 +352,17 @@
   vertical-align: middle;
 }
 
+.class-seats {
+  display: block;
+  margin-top: 2px;
+  font-weight: 600;
+  color: #545a33;
+}
+
+.class-seats .class-seats-full {
+  color: #9b3b34;
+}
+
 /* ---------- Trainers ---------- */
 
 .field-hint {

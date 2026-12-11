@@ -66,9 +66,15 @@ create table if not exists public.class_sessions (
   level text not null default 'Все уровни',
   direction text not null,
   duration text not null default '',
+  capacity int not null default 8 check (capacity between 1 and 50),
   active boolean not null default true,
   created_at timestamptz not null default now()
 );
+
+-- Существующие таблицы: количество мест на занятии (по умолчанию 8).
+alter table public.class_sessions
+  add column if not exists capacity int not null default 8
+    check (capacity between 1 and 50);
 
 create index if not exists class_sessions_weekday_time_idx
   on public.class_sessions (weekday, time);

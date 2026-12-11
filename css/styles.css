@@ -837,6 +837,26 @@ body.dialog-open {
   color: var(--muted);
 }
 
+.schedule-title .schedule-seats {
+  display: block;
+  margin-top: 2px;
+  font-weight: 600;
+  color: var(--accent, #545a33);
+}
+
+.schedule-title .schedule-seats.is-full {
+  color: #9b3b34;
+}
+
+.schedule-row.is-past {
+  opacity: 0.5;
+}
+
+.schedule-row .btn:disabled {
+  cursor: not-allowed;
+  opacity: 0.65;
+}
+
 .schedule-level {
   font-size: 11px;
   font-weight: 600;

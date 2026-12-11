@@ -20,6 +20,7 @@
 
   let bookings = [];
   let classes = [];
+  let classOccupancy = {};
   let trainers = [];
   let session = null;
   let currentTrainer = null;
@@ -383,6 +384,7 @@
     if (current) current.status = status;
     setMessage($("#bookings-message"), "Статус обновлён.", "success");
     renderStats();
+    loadClassOccupancy().then(renderClasses);
   });
 
   $("#bookings-body")?.addEventListener("click", async (event) => {
@@ -418,6 +420,7 @@
     renderStats();
     renderBookings();
     setMessage($("#bookings-message"), "Заявка удалена.", "success");
+    loadClassOccupancy().then(renderClasses);
   });
 
   ["#filter-status", "#filter-date", "#filter-search"].forEach((selector) => {
@@ -777,9 +780,41 @@
   const classForm = $("#class-form");
   const classMessage = $("#class-message");
 
+  // Ближайшее будущее проведение занятия из недельного шаблона.
+  const nextOccurrenceDate = (item) => {
+    const base = new Date(`${todayISO()}T12:00:00`);
+    const isoWeekday = (d) => (d.getDay() === 0 ? 7 : d.getDay());
+    const diff = (Number(item.weekday) - isoWeekday(base) + 7) % 7;
+    const occ = new Date(base);
+    occ.setDate(occ.getDate() + diff);
+    if (diff === 0) {
+      const [h, m] = String(item.time || "").split(":").map(Number);
+      const startsAt = new Date(occ);
+      startsAt.setHours(h || 0, m || 0, 0, 0);
+      if (startsAt <= new Date()) occ.setDate(occ.getDate() + 7);
+    }
+    const pad = (n) => String(n).padStart(2, "0");
+    return `${occ.getFullYear()}-${pad(occ.getMonth() + 1)}-${pad(occ.getDate())}`;
+  };
+
+  const loadClassOccupancy = async () => {
+    classOccupancy = {};
+    if (!window.sb) return;
+    try {
+      const { data, error } = await window.sb.rpc("class_availability");
+      if (error || !data) return;
+      data.forEach((row) => {
+        classOccupancy[`${row.class_session_id}|${row.date}`] = Number(row.taken) || 0;
+      });
+    } catch (error) {
+      console.warn("class_availability:", error);
+    }
+  };
+
   const resetClassForm = () => {
     classForm.reset();
     $("#class-id").value = "";
+    $("#class-capacity").value = "8";
     $("#class-active").checked = true;
     renderTrainerOptions(isTrainerMode && currentTrainer ? currentTrainer.id : "");
     $("#class-form-title").textContent = "Добавить занятие";
@@ -801,6 +836,7 @@
     $("#class-level").value = item.level || "Все уровни";
     $("#class-direction").value = item.direction || "";
     $("#class-duration").value = item.duration || "";
+    $("#class-capacity").value = String(Number(item.capacity) || 8);
     $("#class-active").checked = Boolean(item.active);
 
     $("#class-form-title").textContent = "Редактировать занятие";
@@ -860,6 +896,23 @@
         meta.textContent = [trainerDisplayName(item), item.level, item.duration].filter(Boolean).join(" · ");
         info.append(strong, meta);
 
+        const capacity = Number(item.capacity) || 8;
+        const taken = classOccupancy[`${item.id}|${nextOccurrenceDate(item)}`];
+        const seats = document.createElement("span");
+        seats.className = "class-seats";
+        if (typeof taken === "number") {
+          seats.textContent = `занято ${taken} из ${capacity}`;
+          if (taken >= capacity) {
+            const full = document.createElement("span");
+            full.className = "class-seats-full";
+            full.textContent = " · мест нет";
+            seats.append(full);
+          }
+        } else {
+          seats.textContent = `мест: ${capacity}`;
+        }
+        info.append(seats);
+
         const direction = document.createElement("div");
         direction.className = "class-direction";
         direction.textContent = item.direction || "";
@@ -892,18 +945,20 @@
     const list = $("#classes-list");
     list.innerHTML = '<p class="table-empty">Загружаем расписание…</p>';
 
-    let result = await window.sb
-      .from("class_sessions")
-      .select("id, weekday, time, title, trainer, trainer_id, level, direction, duration, active")
-      .order("weekday", { ascending: true })
-      .order("time", { ascending: true });
-
-    if (result.error && /trainer_id/.test(result.error.message || "")) {
+    const attempts = [
+      "id, weekday, time, title, trainer, trainer_id, level, direction, duration, capacity, active",
+      "id, weekday, time, title, trainer, trainer_id, level, direction, duration, active",
+      "id, weekday, time, title, trainer, level, direction, duration, active"
+    ];
+    let result = null;
+    for (const columns of attempts) {
       result = await window.sb
         .from("class_sessions")
-        .select("id, weekday, time, title, trainer, level, direction, duration, active")
+        .select(columns)
         .order("weekday", { ascending: true })
         .order("time", { ascending: true });
+      if (!result.error) break;
+      if (!/trainer_id|capacity/.test(result.error.message || "")) break;
     }
 
     const { data, error } = result;
@@ -918,6 +973,7 @@
     }
 
     classes = data || [];
+    await loadClassOccupancy();
     renderClasses();
     renderTrainerOptions($("#class-trainer")?.value || "");
   };
@@ -934,6 +990,12 @@
 
     if (!weekday || !time || !title || !direction) {
       setMessage(classMessage, "Заполните день, время, название и направление.");
+      return;
+    }
+
+    const capacity = Number.parseInt($("#class-capacity")?.value, 10);
+    if (Number.isNaN(capacity) || capacity < 1 || capacity > 50) {
+      setMessage(classMessage, "Количество мест — число от 1 до 50.");
       return;
     }
 
@@ -957,6 +1019,7 @@
       level: $("#class-level").value,
       direction,
       duration: $("#class-duration").value.trim(),
+      capacity,
       active: $("#class-active").checked
     };
 
@@ -973,6 +1036,19 @@
         : await window.sb.from("class_sessions").insert(legacyPayload);
     }
 
+    let capacityWarning = false;
+    if (saveResult.error && /capacity/.test(saveResult.error.message || "")) {
+      const legacyPayload = { ...payload };
+      delete legacyPayload.capacity;
+      if (legacyPayload.trainer_id && /trainer_id/.test(saveResult.error.message || "")) {
+        delete legacyPayload.trainer_id;
+      }
+      saveResult = id
+        ? await window.sb.from("class_sessions").update(legacyPayload).eq("id", id)
+        : await window.sb.from("class_sessions").insert(legacyPayload);
+      capacityWarning = !saveResult.error;
+    }
+
     const error = saveResult.error;
     setBusy(classForm, false);
 
@@ -984,7 +1060,13 @@
 
     resetClassForm();
     await loadClasses();
-    setMessage(classMessage, "Сохранено.", "success");
+    setMessage(
+      classMessage,
+      capacityWarning
+        ? "Сохранено без количества мест: выполните supabase/capacity-and-past.sql в Supabase."
+        : "Сохранено.",
+      capacityWarning ? "error" : "success"
+    );
   });
 
   $("#class-cancel")?.addEventListener("click", resetClassForm);
