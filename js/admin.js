@@ -98,6 +98,9 @@
     const badge = $("#role-badge");
     if (badge) badge.textContent = isTrainerMode ? "Тренер" : "Админка";
 
+    const title = $("#admin-title");
+    if (title) title.textContent = isTrainerMode ? "Мои занятия" : "Заявки и расписание";
+
     const stats = $("#stats");
     if (stats) stats.hidden = isTrainerMode;
 
@@ -601,7 +604,9 @@
 
     const id = $("#trainer-id").value;
     const name = $("#trainer-name").value.trim();
-    const userId = $("#trainer-user").value.trim();
+    const accountValue = $("#trainer-user").value.trim();
+    const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(accountValue);
+    const isEmail = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(accountValue);
     const photoUrl = $("#trainer-photo").value.trim();
     const tags = $("#trainer-tags").value.split(",").map((tag) => tag.trim()).filter(Boolean);
     const sortOrder = Number.parseInt($("#trainer-sort").value, 10);
@@ -610,8 +615,8 @@
       setMessage(trainerMessage, "Укажите имя тренера.");
       return;
     }
-    if (userId && !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(userId)) {
-      setMessage(trainerMessage, "UUID аккаунта выглядит неверно. Оставьте поле пустым или вставьте UUID из Authentication → Users.");
+    if (accountValue && !isUuid && !isEmail) {
+      setMessage(trainerMessage, "Укажите email аккаунта тренера или его UUID. Оставьте поле пустым, если входа у тренера пока нет.");
       return;
     }
     if (photoUrl && !/^https?:\/\//i.test(photoUrl)) {
@@ -625,6 +630,8 @@
       return;
     }
 
+    const previous = id ? trainers.find((trainer) => trainer.id === id) : null;
+
     const payload = {
       name,
       role: $("#trainer-role").value.trim(),
@@ -632,16 +639,18 @@
       tags,
       photo_url: photoUrl || null,
       sort_order: Number.isNaN(sortOrder) ? 0 : sortOrder,
-      user_id: userId || null,
+      // Email отдельно привяжем через RPC после сохранения; до этого
+      // сохраняем прежний user_id, чтобы не отвязать тренера случайно.
+      user_id: isUuid ? accountValue : (isEmail ? (previous?.user_id || null) : null),
       active: $("#trainer-active").checked
     };
 
-    const previous = id ? trainers.find((trainer) => trainer.id === id) : null;
-
     setBusy(trainerForm, true, "Сохраняем…");
-    const { error } = id
-      ? await window.sb.from("trainers").update(payload).eq("id", id)
-      : await window.sb.from("trainers").insert(payload);
+    const saveResult = id
+      ? await window.sb.from("trainers").update(payload).eq("id", id).select("id").maybeSingle()
+      : await window.sb.from("trainers").insert(payload).select("id").single();
+    const error = saveResult.error;
+    const savedId = (saveResult.data && saveResult.data.id) || id;
     setBusy(trainerForm, false);
 
     if (error) {
@@ -652,18 +661,38 @@
       return;
     }
 
+    let linkWarning = "";
+    if (isEmail && savedId) {
+      const link = await window.sb.rpc("set_trainer_user_by_email", {
+        p_trainer_id: savedId,
+        p_email: accountValue
+      });
+
+      if (link.error) {
+        console.warn("trainer link by email:", link.error);
+        const text = link.error.message || "";
+        const functionMissing = link.error.code === "PGRST202" || /could not find the function|function .* does not exist/i.test(text);
+        const userMissing = link.error.code === "P0002" || /не найден|no rows|email/i.test(text);
+        linkWarning = functionMissing
+          ? "Тренер сохранён, но привязка по email пока недоступна: выполните supabase/roles-and-cancel.sql. До этого можно вставить UUID вручную."
+          : userMissing
+            ? "Тренер сохранён, но аккаунт с таким email не найден. Тренер должен сначала зарегистрироваться в личном кабинете."
+            : "Тренер сохранён, но не удалось привязать аккаунт по email.";
+      }
+    }
+
     if (previous && previous.name !== name) {
       const sync = await window.sb
         .from("class_sessions")
         .update({ trainer: name })
-        .eq("trainer_id", id);
+        .eq("trainer_id", savedId || id);
       if (sync.error) console.warn("Не удалось обновить имя тренера в занятиях:", sync.error);
     }
 
     resetTrainerForm();
     await loadTrainers();
     await loadClasses();
-    setMessage(trainerMessage, "Сохранено. На сайте карточка обновится после перезагрузки страницы.", "success");
+    setMessage(trainerMessage, linkWarning || "Сохранено. На сайте карточка обновится после перезагрузки страницы.", linkWarning ? "error" : "success");
   });
 
   $("#trainer-cancel")?.addEventListener("click", resetTrainerForm);

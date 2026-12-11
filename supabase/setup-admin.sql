@@ -242,6 +242,46 @@ $$;
 
 grant execute on function public.my_trainer_id() to anon, authenticated;
 
+-- Админ может привязать существующий аккаунт тренера по email,
+-- не копируя UUID вручную. Аккаунт должен быть заранее создан
+-- тренером через личный кабинет.
+create or replace function public.set_trainer_user_by_email(p_trainer_id uuid, p_email text)
+returns uuid
+language plpgsql
+security definer
+set search_path = public, auth
+as $$
+declare
+  v_user_id uuid;
+begin
+  if not public.is_admin() then
+    raise exception 'Привязать аккаунт тренера может только администратор' using errcode = '42501';
+  end if;
+
+  select id
+    into v_user_id
+  from auth.users
+  where lower(email) = lower(btrim(p_email))
+  limit 1;
+
+  if v_user_id is null then
+    raise exception 'Аккаунт с таким email не найден. Тренер должен сначала зарегистрироваться в личном кабинете.' using errcode = 'P0002';
+  end if;
+
+  update public.trainers
+  set user_id = v_user_id
+  where id = p_trainer_id;
+
+  if not found then
+    raise exception 'Тренер не найден' using errcode = 'P0002';
+  end if;
+
+  return v_user_id;
+end;
+$$;
+
+grant execute on function public.set_trainer_user_by_email(uuid, text) to authenticated;
+
 -- ---------- Связь занятий с тренерами ----------
 
 alter table public.class_sessions

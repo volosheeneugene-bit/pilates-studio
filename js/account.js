@@ -142,6 +142,29 @@
     return new Intl.DateTimeFormat("ru-RU", { day: "numeric", month: "long", weekday: "short" }).format(date);
   };
 
+  const todayISO = () => {
+    const d = new Date();
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+  };
+
+  const canCancelBooking = (booking) =>
+    ["new", "confirmed"].includes(booking.status || "new") &&
+    (!booking.date || booking.date >= todayISO());
+
+  const setBookingsMessage = (text, type = "error") => {
+    const el = $("#bookings-message");
+    if (!el) return;
+    if (!text) {
+      el.hidden = true;
+      el.textContent = "";
+      el.className = "auth-message";
+      return;
+    }
+    el.textContent = text;
+    el.className = "auth-message is-" + type;
+    el.hidden = false;
+  };
+
   const buildBooking = (booking) => {
     const item = document.createElement("article");
     item.className = "booking-item";
@@ -184,7 +207,21 @@
     status.className = "status status-" + (booking.status || "new");
     status.textContent = STATUS_LABELS[booking.status] || "Новая";
 
-    item.append(dateBox, info, status);
+    const side = document.createElement("div");
+    side.className = "booking-side";
+    side.append(status);
+
+    if (booking.id && canCancelBooking(booking)) {
+      const cancel = document.createElement("button");
+      cancel.type = "button";
+      cancel.className = "btn btn-ghost btn-sm booking-cancel-btn";
+      cancel.textContent = "Отменить запись";
+      cancel.dataset.cancelBooking = booking.id;
+      cancel.setAttribute("aria-label", `Отменить запись: ${booking.direction || "занятие"}`);
+      side.append(cancel);
+    }
+
+    item.append(dateBox, info, side);
     return item;
   };
 
@@ -203,6 +240,7 @@
 
   const loadBookings = async () => {
     if (!window.sb || !bookingsBox) return;
+    setBookingsMessage("");
     bookingsBox.innerHTML = '<p class="booking-empty">Загружаем записи…</p>';
 
     const { data, error } = await window.sb
@@ -228,6 +266,40 @@
     bookingsBox.innerHTML = "";
     data.forEach((booking) => bookingsBox.append(buildBooking(booking)));
   };
+
+  bookingsBox?.addEventListener("click", async (event) => {
+    const button = event.target.closest("[data-cancel-booking]");
+    if (!button || button.disabled) return;
+
+    const item = button.closest(".booking-item");
+    const title = item?.querySelector(".booking-info h2")?.textContent || "занятие";
+    if (!window.confirm(`Отменить запись «${title}»? Она останется в списке со статусом «Отменена».`)) return;
+
+    setBookingsMessage("");
+    button.disabled = true;
+    button.textContent = "Отменяем…";
+
+    const { data, error } = await window.sb
+      .from("bookings")
+      .update({ status: "cancelled" })
+      .eq("id", button.dataset.cancelBooking)
+      .select("id, status")
+      .maybeSingle();
+
+    if (error || !data) {
+      if (error) console.error("booking cancel:", error);
+      button.disabled = false;
+      button.textContent = "Отменить запись";
+      const missing = (error && (error.code === "42501" || /permission denied/i.test(error.message || ""))) || !data;
+      setBookingsMessage(missing
+        ? "Отмена пока недоступна: доступ не обновлён. Выполните supabase/roles-and-cancel.sql в Supabase и обновите страницу."
+        : "Не удалось отменить запись. Обновите страницу и попробуйте ещё раз.");
+      return;
+    }
+
+    await loadBookings();
+    setBookingsMessage("Запись отменена.", "success");
+  });
 
   const init = async () => {
     const year = $("#year");

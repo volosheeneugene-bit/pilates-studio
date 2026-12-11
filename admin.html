@@ -39,8 +39,8 @@
       <section class="auth-view" id="gate" hidden aria-labelledby="gate-title">
         <div class="auth-card">
           <p class="eyebrow"><span></span>Панель студии</p>
-          <h1 class="auth-title" id="gate-title">Вход для администратора</h1>
-          <p class="auth-lead">Войдите под аккаунтом, который добавлен в таблицу администраторов.</p>
+          <h1 class="auth-title" id="gate-title">Вход для студии</h1>
+          <p class="auth-lead">Администратор входит для управления студией, тренер — для ведения своих занятий.</p>
 
           <form class="auth-form" id="gate-form" novalidate>
             <div class="field">
@@ -76,7 +76,7 @@
         <div class="admin-head">
           <div>
             <p class="eyebrow"><span></span>Панель студии</p>
-            <h1 class="admin-title">Заявки и расписание</h1>
+            <h1 class="admin-title" id="admin-title">Заявки и расписание</h1>
             <p class="admin-email" id="admin-email"></p>
           </div>
         </div>
@@ -256,9 +256,9 @@
                 <input id="trainer-tags" type="text" placeholder="Мат, Стретчинг">
               </div>
               <div class="field trainer-wide">
-                <label for="trainer-user">UUID аккаунта тренера (необязательно)</label>
-                <input id="trainer-user" type="text" placeholder="Из Supabase → Authentication → Users">
-                <p class="field-hint">Если заполнено, этот человек сможет сам вести свои занятия: вход на этой странице админки, без доступа к заявкам.</p>
+                <label for="trainer-user">Аккаунт тренера: email или UUID (необязательно)</label>
+                <input id="trainer-user" type="text" placeholder="coach@example.ru">
+                <p class="field-hint">Тренер сначала регистрируется в личном кабинете. Затем укажите его email — ему откроется вход на этой странице только к своим занятиям, без заявок. Можно также вставить UUID из Supabase → Authentication → Users.</p>
               </div>
               <label class="check class-active">
                 <input id="trainer-active" type="checkbox" checked>
@@ -289,6 +289,6 @@
   <script src="js/config.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="js/supabase-client.js"></script>
-  <script src="js/admin.js?v=2"></script>
+  <script src="js/admin.js?v=3"></script>
 </body>
 </html>
