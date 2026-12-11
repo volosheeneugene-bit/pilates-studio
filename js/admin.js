@@ -322,7 +322,16 @@
       const statusCell = document.createElement("td");
       statusCell.append(statusSelect(booking));
 
-      tr.append(dateCell, nameCell, phoneCell, directionCell, commentCell, statusCell);
+      const actionsCell = document.createElement("td");
+      const remove = document.createElement("button");
+      remove.type = "button";
+      remove.className = "btn btn-ghost btn-sm booking-delete-btn";
+      remove.dataset.deleteBooking = booking.id;
+      remove.textContent = "Удалить";
+      remove.setAttribute("aria-label", `Удалить заявку: ${booking.name || "без имени"}`);
+      actionsCell.append(remove);
+
+      tr.append(dateCell, nameCell, phoneCell, directionCell, commentCell, statusCell, actionsCell);
       tbody.append(tr);
     });
   };
@@ -374,6 +383,41 @@
     if (current) current.status = status;
     setMessage($("#bookings-message"), "Статус обновлён.", "success");
     renderStats();
+  });
+
+  $("#bookings-body")?.addEventListener("click", async (event) => {
+    const button = event.target.closest("[data-delete-booking]");
+    if (!button || button.disabled) return;
+
+    const id = button.dataset.deleteBooking;
+    const current = bookings.find((booking) => booking.id === id);
+    const label = current ? `${current.name || "заявка"} · ${current.phone || "без телефона"}` : "заявку";
+    if (!window.confirm(`Удалить заявку «${label}»? Восстановить её будет нельзя.`)) return;
+
+    button.disabled = true;
+    button.textContent = "Удаляем…";
+
+    const { data, error } = await window.sb
+      .from("bookings")
+      .delete()
+      .eq("id", id)
+      .select("id")
+      .maybeSingle();
+
+    if (error || !data) {
+      if (error) console.error("booking delete:", error);
+      button.disabled = false;
+      button.textContent = "Удалить";
+      setMessage($("#bookings-message"), (error && error.code === "42501")
+        ? "Удаление недоступно: выполните supabase/guest-bookings.sql в Supabase."
+        : "Не удалось удалить заявку. Обновите страницу.");
+      return;
+    }
+
+    bookings = bookings.filter((booking) => booking.id !== id);
+    renderStats();
+    renderBookings();
+    setMessage($("#bookings-message"), "Заявка удалена.", "success");
   });
 
   ["#filter-status", "#filter-date", "#filter-search"].forEach((selector) => {

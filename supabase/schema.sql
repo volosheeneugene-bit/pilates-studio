@@ -4,11 +4,11 @@
 -- =========================================================
 
 -- Записи клиентов.
--- Гостевые заявки (без входа) по-прежнему уходят на Formspree,
--- в таблицу попадают только записи авторизованных пользователей.
+-- Гостевые заявки (без входа) сохраняются с user_id = null,
+-- заявки клиентов — с привязкой к аккаунту. Formspree не используется.
 create table if not exists public.bookings (
   id uuid primary key default gen_random_uuid(),
-  user_id uuid not null references auth.users (id) on delete cascade,
+  user_id uuid references auth.users (id) on delete cascade,
   name text not null,
   phone text not null,
   direction text not null,
@@ -30,6 +30,8 @@ alter table public.bookings enable row level security;
 -- RLS всё равно ограничит их только своими строками.
 grant usage on schema public to anon, authenticated;
 grant select, insert, update on public.bookings to authenticated;
+grant insert on public.bookings to anon;
+grant delete on public.bookings to authenticated;
 
 drop policy if exists "bookings_select_own" on public.bookings;
 create policy "bookings_select_own"
@@ -42,6 +44,71 @@ create policy "bookings_insert_own"
   on public.bookings for insert
   to authenticated
   with check (auth.uid() = user_id);
+
+-- Гость (без аккаунта) может оставить заявку без владельца.
+drop policy if exists "bookings_insert_guest" on public.bookings;
+create policy "bookings_insert_guest"
+  on public.bookings for insert
+  to anon
+  with check (user_id is null);
+
+-- Админ может удалять спам.
+drop policy if exists "bookings_delete_admin" on public.bookings;
+create policy "bookings_delete_admin"
+  on public.bookings for delete
+  to authenticated
+  using (public.is_admin());
+
+-- Базовая защита от спама: не больше 3 заявок с одного телефона в час.
+-- Требует функцию is_admin() из admin.sql.
+create or replace function public.guard_booking_insert()
+returns trigger
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_phone text;
+  v_recent int;
+begin
+  if public.is_admin() then
+    return new;
+  end if;
+
+  if length(btrim(coalesce(new.name, ''))) < 2
+     or length(new.name) > 80 then
+    raise exception 'Укажите имя (2–80 символов)' using errcode = '22023';
+  end if;
+
+  v_phone := regexp_replace(coalesce(new.phone, ''), '\D', '', 'g');
+
+  if length(v_phone) < 10 or length(v_phone) > 15 then
+    raise exception 'Укажите корректный телефон' using errcode = '22023';
+  end if;
+
+  if length(coalesce(new.comment, '')) > 500 then
+    raise exception 'Комментарий слишком длинный (до 500 символов)' using errcode = '22023';
+  end if;
+
+  select count(*)
+    into v_recent
+  from public.bookings
+  where regexp_replace(phone, '\D', '', 'g') = v_phone
+    and created_at > now() - interval '1 hour';
+
+  if v_recent >= 3 then
+    raise exception 'Слишком много заявок с этого телефона. Попробуйте позже или позвоните нам.' using errcode = 'P0001';
+  end if;
+
+  return new;
+end;
+$$;
+
+drop trigger if exists bookings_insert_guard on public.bookings;
+create trigger bookings_insert_guard
+  before insert on public.bookings
+  for each row
+  execute function public.guard_booking_insert();
 
 -- Клиент может только отменить свою новую/подтверждённую запись.
 -- Триггер дополнительно запрещает менять любые другие поля:

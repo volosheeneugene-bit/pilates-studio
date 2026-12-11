@@ -6,27 +6,10 @@
   "use strict";
 
   /* =====================================================
-     Куда отправлять заявки.
-     Пока endpoint пустой — работает демо-режим.
-
-     Formspree:
-       endpoint: "https://formspree.io/f/xxxxxxxx"
-       provider: "formspree"
-
-     Web3Forms:
-       endpoint: "https://api.web3forms.com/submit"
-       provider: "web3forms"
-       accessKey: "ваш-access-key"
-
-     n8n / свой вебхук:
-       endpoint: "https://n8n.example.com/webhook/xxxxxxxx"
-       provider: "n8n"
+     Заявки сохраняются только в Supabase (таблица bookings).
+     Гость — строка без user_id, клиент — с привязкой к аккаунту.
+     Отдельные сервисы (Formspree, вебхуки) не используются.
      ===================================================== */
-  const FORM = {
-    endpoint: "https://formspree.io/f/mbgydqep",
-    provider: "formspree",
-    accessKey: ""
-  };
 
   const DAYS = ["Пн", "Вт", "Ср", "Чт", "Пт", "Сб", "Вс"];
 
@@ -489,26 +472,23 @@
 
   /* ---------- Forms ---------- */
 
-  const saveToCabinet = async (payload) => {
-    if (!window.sb) return;
-    try {
-      const { data } = await window.sb.auth.getSession();
-      const session = data && data.session;
-      if (!session) return;
+  const saveBooking = async (payload) => {
+    if (!window.sb) throw new Error("Supabase не настроен");
 
-      const { error } = await window.sb.from("bookings").insert({
-        user_id: session.user.id,
-        name: payload.name,
-        phone: payload.phone,
-        direction: payload.direction,
-        date: payload.date || null,
-        time: payload.time || null,
-        comment: payload.comment || null
-      });
-      if (error) console.warn("Запись не сохранена в кабинете:", error);
-    } catch (error) {
-      console.warn("Кабинет недоступен:", error);
-    }
+    const { data } = await window.sb.auth.getSession();
+    const session = data && data.session;
+
+    const { error } = await window.sb.from("bookings").insert({
+      user_id: session ? session.user.id : null,
+      name: payload.name,
+      phone: payload.phone,
+      direction: payload.direction,
+      date: payload.date || null,
+      time: payload.time || null,
+      comment: payload.comment || null
+    });
+
+    if (error) throw error;
   };
 
   const formatPhone = (input) => {
@@ -585,9 +565,9 @@
   const setNote = (form) => {
     const note = form.querySelector("[data-form-note]");
     if (!note) return;
-    note.textContent = FORM.endpoint
+    note.textContent = window.sb
       ? "Нажимая кнопку, вы соглашаетесь с политикой конфиденциальности."
-      : "Демо-режим: заявка не отправляется. Подключите Formspree или Telegram-бота.";
+      : "Форма временно недоступна. Позвоните нам: +7 (999) 123-45-67.";
   };
 
   document.querySelectorAll(".js-booking-form").forEach((form) => {
@@ -611,49 +591,26 @@
 
       try {
         if (payload.honeypot) {
-          // Скрытое поле заполнили — это бот. Показываем успех, но ничего не отправляем.
+          // Скрытое поле заполнили — это бот. Показываем успех, но ничего не сохраняем.
           await new Promise((resolve) => setTimeout(resolve, 600));
-        } else if (FORM.endpoint) {
-          const body = {
-            name: payload.name,
-            phone: payload.phone,
-            direction: payload.direction,
-            date: payload.date,
-            time: payload.time,
-            comment: payload.comment,
-            _subject: "Заявка с сайта Pilates Lab",
-            source: window.location.href
-          };
-          if (FORM.provider === "web3forms") body.access_key = FORM.accessKey;
-
-          const response = await fetch(FORM.endpoint, {
-            method: "POST",
-            headers: { "Content-Type": "application/json", Accept: "application/json" },
-            body: JSON.stringify(body)
-          });
-          let result = null;
-          try {
-            result = await response.json();
-          } catch (_) {
-            /* ответ может быть пустым — не критично */
-          }
-          if (!response.ok || (result && result.ok === false)) {
-            console.error("Formspree:", response.status, result || "(пустой ответ)");
-            throw new Error("Request failed");
-          }
         } else {
-          await new Promise((resolve) => setTimeout(resolve, 600));
+          await saveBooking(payload);
+
+          const success = form.parentElement.querySelector(".form-success");
+          form.hidden = true;
+          if (success) success.hidden = false;
+          form.parentElement.scrollIntoView({ behavior: "smooth", block: "nearest" });
         }
-
-        if (!payload.honeypot) await saveToCabinet(payload);
-
-        const success = form.parentElement.querySelector(".form-success");
-        form.hidden = true;
-        if (success) success.hidden = false;
-        form.parentElement.scrollIntoView({ behavior: "smooth", block: "nearest" });
       } catch (error) {
         const note = form.querySelector("[data-form-note]");
-        if (note) note.textContent = "Не удалось отправить. Проверьте интернет, отключите блокировщик рекламы или позвоните нам: +7 (999) 123-45-67.";
+        console.error("Заявка не сохранена:", error);
+        const text = (error && error.message) || "";
+        let message = "Не удалось отправить. Проверьте интернет или позвоните нам: +7 (999) 123-45-67.";
+        if (/Слишком много заявок/.test(text)) message = text;
+        else if (/Укажите (имя|корректный телефон)/.test(text)) message = text;
+        else if (/Комментарий слишком длинный/.test(text)) message = text;
+        else if (!window.sb) message = "Форма временно недоступна. Позвоните нам: +7 (999) 123-45-67.";
+        if (note) note.textContent = message;
       } finally {
         submit.disabled = false;
         submit.textContent = original;

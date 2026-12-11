@@ -163,6 +163,19 @@
   border-bottom: 0;
 }
 
+.booking-delete-btn {
+  padding: 6px 10px;
+  font-size: 0.78rem;
+  color: #9b3b34;
+  border-color: rgba(155, 59, 52, 0.35);
+}
+
+.booking-delete-btn:hover {
+  color: #fff;
+  background: #9b3b34;
+  border-color: #9b3b34;
+}
+
 .data-table tbody tr:hover {
   background: rgba(84, 90, 51, 0.04);
 }
