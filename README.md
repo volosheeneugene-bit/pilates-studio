@@ -71,7 +71,7 @@ python3 -m http.server 8080
 с одного телефона в час, проверка длины имени/телефона/комментария.
 
 Для существующего проекта, где заявки уходили на Formspree, выполните
-`supabase/guest-bookings.sql`. В новом проекте всё уже есть в `supabase/schema.sql`.
+`supabase/guest-bookings.sql` (SQL Editor → Run). В новом проекте всё уже есть в `supabase/schema.sql`.
 
 ## Личный кабинет (Supabase)
 
