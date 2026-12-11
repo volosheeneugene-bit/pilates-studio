@@ -23,8 +23,8 @@
 |---|---|
 | Тип | Статический одностраничный сайт (landing) |
 | Разметка | HTML5, семантические теги |
-| Стили | Один CSS-файл, CSS-переменные, Grid/Flexbox |
-| Скрипты | Vanilla JS (ES2015+), один файл, IIFE |
+| Стили | CSS по страницам (`styles.css` общий + `account/admin/privacy.css`), CSS-переменные, Grid/Flexbox |
+| Скрипты | Vanilla JS (ES2015+), по файлу на страницу (`main/account/admin.js`), IIFE |
 | Сборка | Нет (no build, no dependencies) |
 | Шрифты | Google Fonts: Cormorant Garamond (заголовки), Manrope (текст) |
 | Изображения | Локальные JPG в `assets/` (стоковые, временные) |
@@ -44,28 +44,35 @@ pilates-studio/
 ├── index.html          # лендинг
 ├── account.html        # личный кабинет: вход, регистрация, записи
 ├── admin.html          # админка студии
+├── privacy.html      # политика конфиденциальности
 ├── css/
 │   ├── styles.css      # дизайн лендинга
 │   ├── account.css     # стили кабинета
-│   └── admin.css       # стили админки
+│   ├── admin.css       # стили админки
+│   └── privacy.css     # стили страницы политики
 ├── js/
 │   ├── config.js       # URL и anon key Supabase
 │   ├── supabase-client.js
 │   ├── main.js         # лендинг: расписание, формы, диалог
 │   ├── account.js      # авторизация и записи
-│   └── admin.js        # заявки, статусы, расписание
+│   ├── admin.js        # заявки, статусы, расписание, тренеры
+│   └── (privacy.html без JS: только инлайн-год)
 ├── supabase/
-│   ├── schema.sql      # таблица bookings + RLS
-│   ├── admin.sql       # админы, class_sessions, политики
+│   ├── schema.sql      # таблица bookings + RLS (свежая установка, часть 1)
+│   ├── admin.sql       # админы, class_sessions (+capacity), политики админа
 │   ├── trainers.sql    # тренеры и доступ тренера к занятиям
-│   ├── seed-classes.sql
-│   └── setup-admin.sql # всё одним файлом для нового проекта
+│   ├── seed-classes.sql# демо-расписание
+│   ├── capacity-and-past.sql # миграция: места и запрет прошлого
+│   ├── guest-bookings.sql    # миграция: гостевые заявки
+│   ├── roles-and-cancel.sql  # миграция: отмена клиентом, привязка тренера по email
+│   ├── cleanup-test-users.sql / promote-permanent-admin.sql # одноразовые (применены)
+│   └── setup-admin.sql # сборка для нового проекта: admin+seed+trainers+capacity
 ├── assets/             # 7 фото + favicon.svg (≈1 МБ)
+├── AGENTS.md         # инструкция для ИИ-агентов (читается OpenCode автоматически)
 ├── README.md
-└── SPEC.md
+└── SPEC.md         # спецификация; карта архитектуры — раздел 13
 ```
 
-Объём: `index.html` ≈ 550 строк, `styles.css` ≈ 1730, `main.js` ≈ 510.
 
 ---
 
@@ -383,3 +390,92 @@ python3 -m http.server 8080
 ```
 
 Открыть http://localhost:8080. Для отправки заявок нужен сервер (не `file://`).
+
+---
+
+## 13. Архитектура MVP (карта системы)
+
+Актуально на релиз `v1.0.0-mvp`. Краткая инструкция для агентов — в `AGENTS.md`.
+
+### 13.1. Роли и права
+
+Права обеспечивает RLS + триггеры в БД. Скрытие элементов интерфейса — не защита:
+прямые запросы в PostgREST проверяются теми же правилами.
+
+| Роль | Как определяется | Может | Не может |
+|---|---|---|---|
+| Гость (`anon`) | без сессии | создать гостевую заявку (`user_id = null`) | видеть/редактировать заявки, видеть занятость поимённо |
+| Клиент (`authenticated`) | строка в `auth.users`, запись привязана `bookings.user_id = auth.uid()` | записаться со своего аккаунта; видеть свои записи; отменить свою предстоящую; сменить пароль | видеть и отменять чужие записи; менять поля записи (дату, время, `class_session_id`); повторно отменять уже отменённую |
+| Тренер | `trainers.user_id = auth.uid()` (`my_trainer_id()`) | в админке: создавать/править/удалять **только свои** занятия; видеть занятость по ним (`class_availability`) | видеть заявки и персональные данные клиентов; трогать чужие занятия и список тренеров |
+| Администратор | строка в `public.admins` (`is_admin()`) | все заявки (статусы, удаление), все занятия, тренеров целиком, поле `capacity` | записаться в прошлое и превысить лимит мест (проверки прошлого/мест в триггере идут **до** админского bypass спам-проверок) |
+
+Постоянный администратор создан (аккаунт владельца проекта в `public.admins`),
+тестовые QA-аккаунты удалены. Учётные данные нигде в репозитории не хранятся.
+
+### 13.2. Модель данных (Postgres, Supabase)
+
+| Таблица | Ключевые колонки | Назначение |
+|---|---|---|
+| `public.admins` | `user_id` PK, FK `auth.users` on delete cascade; `created_at` | кому разрешён полный доступ |
+| `public.trainers` | `id`, `user_id` unique FK `auth.users` on delete set null, `name` unique, `role`, `bio`, `tags text[]`, `photo_url`, `sort_order`, `active` | карточки на сайте и привязка аккаунта тренера |
+| `public.class_sessions` | `id`, `weekday` 1–7, `time`, `title`, `trainer` (текст), `trainer_id` FK `trainers`, `level`, `direction`, `duration`, `capacity` int default 8 (check 1–50), `active` | недельный шаблон расписания; конкретное занятие = шаблон + дата |
+| `public.bookings` | `id`, `user_id` nullable FK cascade, `name`, `phone`, `direction`, `date`, `time`, `class_session_id` nullable FK `class_sessions` on delete set null (`bookings_class_session_fk`), `comment`, `status` (`new`/`confirmed`/`cancelled`/`done`), `created_at` | заявки; занятыми местами считаются только `new`+`confirmed` |
+
+### 13.3. Функции, триггеры и RPC
+
+| Объект | Файл | Назначение |
+|---|---|---|
+| `is_admin()` | `admin.sql` | `security definer`: есть ли `auth.uid()` в `admins`; используется политиками, grant anon/authenticated |
+| `my_trainer_id()` | `trainers.sql` | id тренера текущего пользователя или `null` |
+| `guard_booking_insert()` + триггер `bookings_insert_guard` | `schema.sql`, `capacity-and-past.sql` | при вставке: запрет прошлого (дата+время по `Europe/Moscow`, для всех); лимит мест с блокировкой строки занятия `FOR UPDATE` (занятие по `class_session_id`, для legacy-записей — по ISODOW+время+направление); валидация полей; anti-spam: не более 3 заявок с телефона в час (админ bypass — только после проверок прошлого и мест) |
+| `guard_booking_client_update()` + триггер `bookings_client_update_guard` | `schema.sql`, `roles-and-cancel.sql` | клиент может только `new/confirmed → cancelled` по своей предстоящей записи; любое другое изменение полей (включая `class_session_id`) отклоняется |
+| `class_taken(p_session_id, p_date)` | `capacity-and-past.sql` | сколько мест занято (`new`+`confirmed`, с учётом legacy-записей) на дату |
+| `class_availability()` (RPC) | `capacity-and-past.sql` | публичная агрегация по будущим занятиям: `class_session_id, date, taken, capacity`; `security definer`, grant anon/authenticated; персональных данных не отдаёт |
+| `set_trainer_user_by_email(p_trainer_id, p_email)` (RPC) | `trainers.sql` | привязать аккаунт тренера по email (вызывает админ из админки); возвращает user_id |
+
+### 13.4. Политики RLS по таблицам
+
+- `admins`: `admins_select_self` (`auth.uid() = user_id`).
+- `bookings`: `bookings_insert_own` (своя запись), `bookings_insert_guest` (гостевая без user_id),
+  `bookings_select_own`, `bookings_select_admin`, `bookings_update_admin`,
+  `bookings_update_cancel_own`, `bookings_delete_admin`.
+- `class_sessions`: `classes_select_public` (активные для всех; неактивные — админу),
+  `classes_select_trainer_own`, `classes_insert/update/delete_admin`,
+  `classes_insert/update/delete_trainer` (`trainer_id = my_trainer_id()`).
+- `trainers`: `trainers_select_public` (active), `trainers_insert/update/delete_admin`,
+  `trainers_update_self` (тренер правит свою карточку).
+
+Полные определения — в `schema.sql`, `admin.sql`, `trainers.sql` (+ миграции в `supabase/`).
+
+### 13.5. Страницы (маршруты) и вызовы API
+
+| Страница | JS/CSS | Вызовы Supabase |
+|---|---|---|
+| `/` (`index.html`) | `main.js`, `styles.css` | `trainers` select (команда + имена для расписания); `class_sessions` select активных с откатом по колонкам `trainer_id`/`capacity`; RPC `class_availability`; `bookings` insert (гость или свой аккаунт, с `class_session_id` из расписания) |
+| `/account.html` | `account.js`, `account.css` | Auth: signUp, signInWithPassword, signOut, resetPasswordForEmail, updateUser (пароль), onAuthStateChange; `bookings` select своих и update статуса в `cancelled`; `admins`/`trainers` select — определить роль для ссылок |
+| `/admin.html` | `admin.js`, `admin.css` | роль по `admins`/`trainers`; `bookings` select/update статуса/delete; `class_sessions` CRUD (+`capacity`); `trainers` CRUD; RPC `set_trainer_user_by_email`; RPC `class_availability` для «занято N из M» |
+| `/privacy.html` | `privacy.css` (+общий `styles.css`) | вызовов нет, статичный документ |
+
+Серверных эндпоинтов у проекта нет: весь «API» — PostgREST (`/rest/v1/...`) и Auth (`/auth/v1/...`) Supabase
+плюс RPC из §13.3. Базовый URL и anon key — только в `js/config.js`.
+
+### 13.6. Миграции: инвентарь и порядок
+
+- **Свежая установка:** `schema.sql` → `setup-admin.sql`
+  (сборка = `admin.sql` + `seed-classes.sql` + `trainers.sql` + `capacity-and-past.sql`).
+  В `schema.sql` FK на `class_sessions` добавляется условным DO-блоком, т.к. таблица создаётся позже.
+- **Существующий проект:** `guest-bookings.sql` (гостевые заявки), `roles-and-cancel.sql`
+  (отмена клиентом + привязка тренера по email), `capacity-and-past.sql` (места и запрет прошлого) —
+  все применены и проверены на проде.
+- **Одноразовые, уже применены:** `cleanup-test-users.sql` (удаление тестовых Auth-аккаунтов;
+  постоянный email админа из файла убран), `promote-permanent-admin.sql` (назначение админа).
+- Правила: идемпотентность, двойная правка (миграция + свежая установка), пересборка
+  `setup-admin.sql`, SQL выполняет владелец в SQL Editor, агент проверяет через API/UI.
+
+### 13.7. Инварианты и fallback-поведение
+
+- Занятие: `capacity` default 8 на шаблон; лимит считается на конкретную дату; отмена освобождает место автоматически.
+- Запись в прошлое запрещена в UI (кнопка «Прошло», валидация формы) **и** в БД триггером — для всех ролей.
+- Фронтенд не падает до выполнения миграций: запросы расписания пробуют варианты с `trainer_id`/`capacity`
+  и без них, занятость без RPC просто не показывается.
+- Тренер никогда не получает персональные данные клиентов — только агрегаты `class_availability()`.
