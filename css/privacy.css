@@ -1,0 +1,166 @@
+/* =========================================================
+   Pilates Lab — страница политики конфиденциальности
+   Подключается после css/styles.css, использует его переменные.
+   ========================================================= */
+
+.privacy-page {
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  background: var(--bg);
+}
+
+.privacy-main {
+  flex: 1;
+  padding: 56px 0 80px;
+}
+
+.privacy-shell {
+  max-width: 840px;
+}
+
+.privacy-back {
+  font-size: 14px;
+  color: var(--muted);
+  transition: color 0.2s ease;
+}
+
+.privacy-back:hover {
+  color: var(--ink);
+}
+
+.privacy-title {
+  margin-top: 10px;
+  font-size: clamp(38px, 6vw, 58px);
+}
+
+.privacy-meta {
+  margin-top: 14px;
+  max-width: 640px;
+  color: var(--muted);
+  font-size: 15px;
+}
+
+/* ---------- Содержание ---------- */
+
+.privacy-toc {
+  margin-top: 32px;
+  padding: 22px 26px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--cream);
+}
+
+.privacy-toc-title {
+  margin-bottom: 10px;
+  font-family: var(--font-display);
+  font-size: 22px;
+  font-weight: 600;
+}
+
+.privacy-toc ol {
+  margin: 0;
+  padding-left: 22px;
+  columns: 2;
+  column-gap: 40px;
+}
+
+.privacy-toc li {
+  margin-bottom: 6px;
+  break-inside: avoid;
+}
+
+.privacy-toc a {
+  color: var(--olive-2);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.privacy-toc a:hover {
+  color: var(--ink);
+}
+
+/* ---------- Текст политики ---------- */
+
+.privacy-content {
+  margin-top: 8px;
+}
+
+.privacy-content section {
+  margin-top: 42px;
+  scroll-margin-top: calc(var(--header-h) + 24px);
+}
+
+.privacy-content h2 {
+  font-size: clamp(26px, 4vw, 34px);
+  margin-bottom: 14px;
+}
+
+.privacy-subhead {
+  font-family: var(--font-display);
+  font-size: 24px;
+  font-weight: 600;
+  line-height: 1.2;
+  margin: 26px 0 10px;
+}
+
+.privacy-content p {
+  margin-bottom: 14px;
+  color: var(--ink);
+}
+
+.privacy-content ul {
+  margin: 0 0 14px;
+  padding-left: 22px;
+}
+
+.privacy-content li {
+  margin-bottom: 8px;
+}
+
+.privacy-content a {
+  color: var(--olive-2);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+/* ---------- Низ страницы ---------- */
+
+.privacy-back-bottom {
+  margin-top: 48px;
+}
+
+.privacy-back-bottom a {
+  color: var(--olive-2);
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.privacy-footer {
+  padding: 22px 0;
+  border-top: 1px solid var(--line);
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.privacy-footer a {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+/* ---------- Адаптив ---------- */
+
+@media (max-width: 720px) {
+  .privacy-main {
+    padding: 36px 0 60px;
+  }
+
+  .privacy-toc ol {
+    columns: 1;
+  }
+
+  .privacy-content section {
+    margin-top: 34px;
+  }
+}

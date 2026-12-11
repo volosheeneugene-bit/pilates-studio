@@ -1389,6 +1389,12 @@ body.dialog-open {
   accent-color: var(--olive);
 }
 
+.check a {
+  color: var(--olive-2);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
 .form-note {
   font-size: 11px;
   color: var(--muted);
