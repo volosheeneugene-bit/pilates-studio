@@ -1,17 +1,15 @@
 -- =========================================================
--- Pilates Lab — шаг 1: удалить старый аккаунт на
--- volo.sheen.eugene@gmail.com и все тестовые аккаунты
+-- Pilates Lab — шаг 1: удалить все тестовые аккаунты
 -- Выполнить в Supabase: SQL Editor → New query → Run
 --
--- После этого шага тестовый администратор перестанет существовать,
--- поэтому сначала убедитесь, что постоянный админ уже создан
--- (шаг 2 — supabase/promote-permanent-admin.sql после создания аккаунта).
+-- ⚠️ ВЫПОЛНЕНО. Повторно запускать не нужно и опасно:
+-- постоянный аккаунт на volo.sheen.eugene@gmail.com здесь специально
+-- больше не упоминается, чтобы случайный запуск его не удалил.
 -- Расписание и тренеры не затрагиваются.
 -- =========================================================
 
 delete from auth.users
-where email = 'volo.sheen.eugene@gmail.com'
-   or email like 'qa-pilates-%@example.com'
+where email like 'qa-pilates-%@example.com'
    or email like 'qa-ui-%@example.com'
    or email like 'client-qa-%@example.com'
    or email like 'trainer-qa-%@example.com';

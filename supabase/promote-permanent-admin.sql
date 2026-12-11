@@ -6,6 +6,15 @@
 -- затем регистрация через API или страницу кабинета).
 -- =========================================================
 
+select id, email, created_at from auth.users
+where email = 'volo.sheen.eugene@gmail.com';
+
 insert into public.admins (user_id)
 select id from auth.users where email = 'volo.sheen.eugene@gmail.com'
-on conflict do nothing;
+on conflict do nothing
+returning user_id;
+
+select user_id, created_at from public.admins
+where user_id in (
+  select id from auth.users where email = 'volo.sheen.eugene@gmail.com'
+);
