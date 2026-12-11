@@ -185,6 +185,7 @@
   // Занятость по занятиям: ключ "sessionId|дата" → занято мест.
   // Заполняется из RPC class_availability после загрузки расписания.
   let AVAILABILITY = {};
+  let AVAILABILITY_LOADED = false;
 
   const seatsWord = (count) => {
     const mod10 = count % 10;
@@ -205,7 +206,9 @@
     const now = new Date();
     scheduleList.innerHTML = items.map((item) => {
       const capacity = Number(item.capacity) || 8;
-      const taken = item.id ? AVAILABILITY[`${item.id}|${occurrenceDate}`] : undefined;
+      const taken = item.id
+        ? (AVAILABILITY[`${item.id}|${occurrenceDate}`] ?? (AVAILABILITY_LOADED ? 0 : undefined))
+        : undefined;
       const startsAt = new Date(`${occurrenceDate}T${String(item.time).slice(0, 5)}:00`);
       const isPast = startsAt < now;
       const seatsLeft = typeof taken === "number" ? capacity - taken : null;
@@ -420,6 +423,7 @@
           availability.data.forEach((row) => {
             AVAILABILITY[`${row.class_session_id}|${row.date}`] = Number(row.taken) || 0;
           });
+          AVAILABILITY_LOADED = true;
         }
       } catch (_) {
         /* RPC появится после миграции capacity-and-past.sql — не критично */

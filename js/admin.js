@@ -21,6 +21,7 @@
   let bookings = [];
   let classes = [];
   let classOccupancy = {};
+  let occupancyLoaded = false;
   let trainers = [];
   let session = null;
   let currentTrainer = null;
@@ -799,6 +800,7 @@
 
   const loadClassOccupancy = async () => {
     classOccupancy = {};
+    occupancyLoaded = false;
     if (!window.sb) return;
     try {
       const { data, error } = await window.sb.rpc("class_availability");
@@ -806,6 +808,7 @@
       data.forEach((row) => {
         classOccupancy[`${row.class_session_id}|${row.date}`] = Number(row.taken) || 0;
       });
+      occupancyLoaded = true;
     } catch (error) {
       console.warn("class_availability:", error);
     }
@@ -897,7 +900,8 @@
         info.append(strong, meta);
 
         const capacity = Number(item.capacity) || 8;
-        const taken = classOccupancy[`${item.id}|${nextOccurrenceDate(item)}`];
+        const takenRaw = classOccupancy[`${item.id}|${nextOccurrenceDate(item)}`];
+        const taken = typeof takenRaw === "number" ? takenRaw : (occupancyLoaded ? 0 : undefined);
         const seats = document.createElement("span");
         seats.className = "class-seats";
         if (typeof taken === "number") {
